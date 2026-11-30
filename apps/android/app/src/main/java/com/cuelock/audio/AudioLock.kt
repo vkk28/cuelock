@@ -78,7 +78,7 @@ private suspend fun platformTranscript(context: Context): String? = withContext(
             when {
                 Build.VERSION.SDK_INT >= 31 && PlatformRecognizer.isOnDeviceRecognitionAvailable(context) ->
                     PlatformRecognizer.createOnDeviceSpeechRecognizer(context)
-                Build.VERSION.SDK_INT < 31 && PlatformRecognizer.isRecognitionAvailable(context) ->
+                PlatformRecognizer.isRecognitionAvailable(context) ->
                     PlatformRecognizer.createSpeechRecognizer(context)
                 else -> null
             }

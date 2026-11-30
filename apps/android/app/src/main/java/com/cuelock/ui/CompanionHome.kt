@@ -133,7 +133,7 @@ fun CompanionHome(app: FirebaseApp, library: Library, cloud: Boolean) {
 
     val slice = remember(graph, cursor) { temporalSlice(graph, cursor) }
     val shown = turns.filter { it.cursor <= cursor }
-    val last = shown.lastOrNull()?.answer
+    val last = shown.lastOrNull { !it.answer.guarded }?.answer
 
     DisposableEffect(router) { onDispose { router.close() } }
     LaunchedEffect(Unit) { graphs = library.load() }
@@ -256,6 +256,7 @@ fun CompanionHome(app: FirebaseApp, library: Library, cloud: Boolean) {
                     Text(entity.name, style = MaterialTheme.typography.titleMedium)
                     Text(entity.facts.lastOrNull()?.text ?: "Introduced at this point.", style = MaterialTheme.typography.bodyMedium)
                     if (entity.aliases.isNotEmpty()) Text(entity.aliases.joinToString(" · ") { it.name }, color = theme.primary)
+                    else if (graph.kind != "lecture") Text("Future aliases [LOCKED]", style = MaterialTheme.typography.labelSmall)
                 }
             }
             Button(onClick = { askOpen = true }, modifier = Modifier.fillMaxWidth()) { Text("Ask CueLock") }
@@ -322,12 +323,14 @@ fun CompanionHome(app: FirebaseApp, library: Library, cloud: Boolean) {
                 }
                 if (last != null) {
                     Text(badge(last))
-                    if (!last.guarded) {
-                        last.model?.let { Text(it) }
-                        last.latencyMs?.let { Text("First token " + (last.firstTokenMs ?: 0) + " ms · Total " + it + " ms") }
-                        last.promptTokens?.let { Text("Input tokens · " + it) }
-                        if (last.citations.isNotEmpty()) Text(last.citations.joinToString(" ") { "[" + citationTag(it) + "]" })
-                    }
+                    last.model?.let { Text(it) }
+                    last.latencyMs?.let { Text("First token " + (last.firstTokenMs ?: 0) + " ms · Total " + it + " ms") }
+                    last.promptTokens?.let { Text("Input tokens · " + it) }
+                    if (last.citations.isNotEmpty()) Text(last.citations.joinToString(" ") { "[" + citationTag(it) + "]" })
+                }
+                if (shown.isNotEmpty()) {
+                    Text("Routing history · " + shown.takeLast(6).joinToString(" · ") { badge(it.answer) },
+                        style = MaterialTheme.typography.labelMedium, color = theme.primary)
                 }
             }
         }

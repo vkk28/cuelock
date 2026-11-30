@@ -44,6 +44,7 @@ private val refusalPattern = Regex("not yet revealed|(?:cannot|can't|unable to) 
 private val citationPattern = Regex("\\[([FB])_?(\\d+)\\]")
 private val citationId = Regex("^([FB])(\\d+)$")
 private val speculativeDenial = Regex("\\b(?:no|does not|isn't|did not|was not|neither|never)\\b", RegexOption.IGNORE_CASE)
+internal fun isSpeculativeDenial(text: String): Boolean = speculativeDenial.containsMatchIn(text)
 
 @Serializable
 @Generable
@@ -222,15 +223,16 @@ class HybridRouter(app: FirebaseApp, private val settings: HybridSettings, priva
                 else attempt { language.identifyLanguage(question).await() }?.takeUnless { it == "und" } ?: "en"
             val localUsable = languageCode in setOf("en", "ko") && attempt { checkStatus() } == OnDeviceModelStatus.AVAILABLE
             val useFull = score.speculative || !score.isRecapIntent && score.score.activeIds.size > 1
+            val structured = score.speculative
             val primary = if (useFull) fullModel else fastModel
             var answer = if (localUsable) {
-                withTimeoutOrNull(20_000) { attempt { generate(primary, packed, useFull, true) } }
-                    ?: withTimeoutOrNull(12_000) { attempt { generate(stableModel, packed, useFull, true) } }
+                withTimeoutOrNull(20_000) { attempt { generate(primary, packed, structured, true) } }
+                    ?: withTimeoutOrNull(12_000) { attempt { generate(stableModel, packed, structured, true) } }
             } else null
             if (answer?.source != InferenceSource.ON_DEVICE) answer = null
             val cloud = if (allowCloud) cloudModel else null
             if (answer == null && cloud != null) {
-                answer = withTimeoutOrNull(20_000) { attempt { generate(cloud, packed, useFull, false) } }
+                answer = withTimeoutOrNull(20_000) { attempt { generate(cloud, packed, structured, false) } }
             }
             val initial = answer ?: return@withLock localAnswer()
             val recovered = if (!score.speculative && refused(initial.text) && initial.source == InferenceSource.ON_DEVICE &&
@@ -251,9 +253,9 @@ class HybridRouter(app: FirebaseApp, private val settings: HybridSettings, priva
                     "Protected future phrases: " + GraphJson.encodeToString(future),
                     data("query", question), data("answer", recovered.text),
                 ).joinToString("\n")
-                val verdict = withTimeoutOrNull(6_000) { attempt { gateModel.generateObject(Verdict.firebaseAISchema(), reviewPrompt).getObject() } }
+                val verdict = withTimeoutOrNull(10_000) { attempt { gateModel.generateObject(Verdict.firebaseAISchema(), reviewPrompt).getObject() } }
                 if (gates.status != GateStatus.ALLOW || verdict?.supportedByPreCursorFacts != true || verdict.isSpoilerOrConfirmation ||
-                    (score.speculative && speculativeDenial.containsMatchIn(recovered.text))) return@withLock refuse()
+                    (score.speculative && isSpeculativeDenial(recovered.text))) return@withLock refuse()
             }
             if (refused(recovered.text) || recovered.source !in setOf(InferenceSource.ON_DEVICE, InferenceSource.IN_CLOUD)) return@withLock refuse()
             val source = if (recovered.source == InferenceSource.ON_DEVICE) "ON_DEVICE" else "IN_CLOUD"

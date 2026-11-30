@@ -43,4 +43,11 @@ class LocalEvidenceTest {
         assertNull(answer("mit-ocw-lecture-cc", 430.0, "What is orbital plasma?"))
         assertNull(answer("charade-1963-uspd", 0.0, "Recap what happened so far"))
     }
+
+    @Test
+    fun speculativeDenialBlocksNegativeOraclesWhileAllowingAffirmativeConfirmations() {
+        assertFalse(isSpeculativeDenial("Yes, Celia has built a mechanical arm."))
+        assertTrue(isSpeculativeDenial("No, Peter is not Marcus Vale."))
+        assertTrue(isSpeculativeDenial("Peter does not work for them."))
+    }
 }
