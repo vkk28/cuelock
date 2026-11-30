@@ -15,7 +15,7 @@ import type { Answer } from "./ledger";
 const cited = z.strictObject({ status: z.enum(["GROUNDED", "UNREVEALED"]), citedFactIds: z.array(z.string()).max(12), answer: z.string().max(1600) });
 const refusal = () => publicAnswer(UNREVEALED, [], true);
 const modelRefused = (text: string) => !text.trim() || /not yet revealed|(?:cannot|can't|can’t|unable to) (?:answer|tell|determine)|(?:isn't|is not) (?:revealed|established)|not enough (?:information|evidence|context)|no evidence|(?:has|have) not been (?:revealed|shown)/i.test(text);
-const speculativeDenial = (text: string) => /\b(?:no|yes|does not|isn't|did not|was not|neither|never)\b/i.test(text);
+const speculativeDenial = (text: string) => /\b(?:no|does not|isn't|did not|was not|neither|never)\b/i.test(text);
 
 export interface Ask {
   graph: LoreGraphV25;

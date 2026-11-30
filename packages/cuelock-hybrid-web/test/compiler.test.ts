@@ -70,22 +70,24 @@ describe("Local compiler stages", () => {
 });
 
 it("reports the active fallback and exposes only safe model diagnostics when compilation fails", async () => {
-  generateContent.mockRejectedValueOnce(new AIError(AIErrorCode.FETCH_ERROR, "sensitive request data", { status: 404 }))
-    .mockResolvedValueOnce({ response: { text: () => "invalid JSON with source text" } });
+  generateContent.mockClear()
+    .mockRejectedValueOnce(new AIError(AIErrorCode.FETCH_ERROR, "sensitive request data", { status: 404 }))
+    .mockResolvedValueOnce({ response: { text: () => "invalid JSON with source text" } })
+    .mockRejectedValueOnce(new AIError(AIErrorCode.FETCH_ERROR, "sensitive third tier", { status: 500 }));
   const source: MediaSource = { title: "Fixture", kind: "video", duration: 3, units: [{ position: 2, text: "Mara opens a ledger." }] };
   const onProgress = vi.fn();
   await expect(compileMedia({} as AI, defaultConfig, source, { id: "fixture", signal: new AbortController().signal, onProgress }))
-    .rejects.toThrow("Cloud compiler failed on chunk 1 of 1 (gemini-4-hydrogen: HTTP 404; gemini-3.8-flash: invalid graph response (malformed JSON)).");
-  expect(onProgress.mock.calls.map(([progress]) => progress.activeModel)).toEqual([undefined, defaultConfig.compilerModel, defaultConfig.compilerFallbackModel]);
-  expect(generateContent).toHaveBeenCalledTimes(2);
+    .rejects.toThrow("Cloud compiler failed on chunk 1 of 1 (gemini-4-hydrogen: HTTP 404; gemini-3.8-flash: invalid graph response (malformed JSON); gemini-3.5-flash-lite: HTTP 500).");
+  expect(onProgress.mock.calls.map(([progress]) => progress.activeModel)).toEqual([undefined, defaultConfig.compilerModel, defaultConfig.compilerFallbackModel, defaultConfig.cloudFallbackModel]);
+  expect(generateContent).toHaveBeenCalledTimes(3);
 });
 
 it("reports the invalid schema field without including the rejected value", async () => {
   const payload = { entities: [{ id: "private rejected name", name: "Mara", introducedAt: 2, kind: "character", aliases: [], facts: [] }],
     beats: [], identityMerges: [], futureLockbox: [], relationships: [] };
-  generateContent.mockResolvedValueOnce({ response: { text: () => JSON.stringify(payload) } });
+  generateContent.mockClear().mockResolvedValueOnce({ response: { text: () => JSON.stringify(payload) } });
   const source: MediaSource = { title: "Fixture", kind: "video", duration: 3, units: [{ position: 2, text: "Mara opens a ledger." }] };
-  await expect(compileMedia({} as AI, { ...defaultConfig, compilerFallbackModel: defaultConfig.compilerModel }, source,
+  await expect(compileMedia({} as AI, { ...defaultConfig, compilerFallbackModel: defaultConfig.compilerModel, cloudFallbackModel: defaultConfig.compilerModel }, source,
     { id: "fixture", signal: new AbortController().signal }))
     .rejects.toThrow("Cloud compiler failed on chunk 1 of 1 (gemini-4-hydrogen: invalid graph response (entities.0.id)).");
 });
@@ -108,7 +110,7 @@ it("resumes at the failed chunk with the same graph ID, registry, and run metric
     beats: [], identityMerges: [], futureLockbox: [], relationships: [] };
   const response = (tokens: number) => ({ response: { text: () => JSON.stringify(payload), usageMetadata: { promptTokenCount: tokens } } });
   generateContent.mockClear().mockResolvedValueOnce(response(12)).mockRejectedValueOnce(new Error("request failed"))
-    .mockRejectedValueOnce(new Error("fallback failed")).mockResolvedValueOnce(response(15));
+    .mockRejectedValueOnce(new Error("fallback failed")).mockRejectedValueOnce(new Error("third fallback failed")).mockResolvedValueOnce(response(15));
   const job = createCompileJob({} as AI, defaultConfig, source, "stable-book");
 
   await expect(job.run({ signal: new AbortController().signal })).rejects.toThrow("failed on chunk 2 of 2");
@@ -116,6 +118,69 @@ it("resumes at the failed chunk with the same graph ID, registry, and run metric
   expect(result.graph.id).toBe("stable-book");
   expect(result.chunks.map(({ promptTokens }) => promptTokens)).toEqual([12, 15]);
   const prompts = generateContent.mock.calls.map(([prompt]) => JSON.parse(prompt));
-  expect(prompts.map(({ from }) => from)).toEqual([1, 6, 6, 6]);
-  expect(prompts[3].knownEntities).toEqual([{ id: "mara", canonicalName: "Mara", aliases: [] }]);
+  expect(prompts.map(({ from }) => from)).toEqual([1, 6, 6, 6, 6]);
+  expect(prompts[4].knownEntities).toEqual([{ id: "mara", canonicalName: "Mara", aliases: [] }]);
+});
+
+it("retries transient HTTP 429 rate limits after trying fallbacks and aborts promptly during backoff", async () => {
+  const source: MediaSource = { title: "Fixture", kind: "video", duration: 3, units: [{ position: 2, text: "Mara opens a ledger." }] };
+  const payload = { entities: [{ id: "mara", name: "Mara", introducedAt: 2, kind: "character", aliases: [], facts: [] }],
+    beats: [], identityMerges: [], futureLockbox: [], relationships: [] };
+  const rateLimited = () => new AIError(AIErrorCode.FETCH_ERROR, "rate limited", { status: 429 });
+  generateContent.mockClear()
+    .mockRejectedValueOnce(rateLimited())
+    .mockRejectedValueOnce(rateLimited())
+    .mockRejectedValueOnce(rateLimited())
+    .mockResolvedValueOnce({ response: { text: () => JSON.stringify(payload), usageMetadata: { promptTokenCount: 19 } } });
+  const retryingFlags: boolean[] = [];
+  const result = await compileMedia({} as AI, defaultConfig, source, {
+    id: "fixture-retry", signal: new AbortController().signal, retryDelaysMs: [1],
+    onProgress: (progress) => { if (progress.activeModel) retryingFlags.push(Boolean(progress.retrying)); },
+  });
+  expect(result.chunks[0]?.model).toBe(defaultConfig.compilerModel);
+  expect(retryingFlags).toEqual([false, false, false, true]);
+
+  generateContent.mockClear()
+    .mockRejectedValueOnce(rateLimited())
+    .mockRejectedValueOnce(rateLimited())
+    .mockRejectedValueOnce(rateLimited());
+  const abort = new AbortController();
+  const pending = compileMedia({} as AI, defaultConfig, source, { id: "fixture-abort", signal: abort.signal, retryDelaysMs: [60_000] });
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  abort.abort();
+  await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+});
+
+it("reconciles name variants and disambiguates unrelated entity ID collisions across chunks", async () => {
+  const source: MediaSource = { title: "Novel", kind: "book", duration: 6, units: [
+    { position: 1, text: "Monsieur Morrel greets Edmond Dantes." },
+    { position: 6, text: "M. Morrel speaks with Captain Leclere." },
+  ] };
+  const chunk1 = {
+    entities: [
+      { id: "morrel", name: "Monsieur Morrel", introducedAt: 1, kind: "character", aliases: [], facts: [] },
+      { id: "captain", name: "Edmond Dantes", introducedAt: 1, kind: "character", aliases: [], facts: [] },
+    ],
+    beats: [], identityMerges: [], futureLockbox: [], relationships: [],
+  };
+  const chunk2 = {
+    entities: [
+      { id: "morrel", name: "M. Morrel", introducedAt: 6, kind: "character", aliases: [], facts: [{ text: "Speaks with Leclere.", revealedAt: 6 }] },
+      { id: "captain", name: "Captain Leclere", introducedAt: 6, kind: "character", aliases: [], facts: [{ text: "Commands the ship.", revealedAt: 6 }] },
+    ],
+    beats: [{ startAt: 6, summary: "Morrel meets Leclere.", presentEntityIds: ["morrel", "captain"], salience: 0.7 }],
+    identityMerges: [], futureLockbox: [],
+    relationships: [{ fromId: "morrel", toId: "captain", label: "Employs", revealedAt: 6 }],
+  };
+  generateContent.mockClear()
+    .mockResolvedValueOnce({ response: { text: () => JSON.stringify(chunk1), usageMetadata: { promptTokenCount: 10 } } })
+    .mockResolvedValueOnce({ response: { text: () => JSON.stringify(chunk2), usageMetadata: { promptTokenCount: 12 } } });
+  const result = await compileMedia({} as AI, defaultConfig, source, { id: "reconciled-novel", signal: new AbortController().signal });
+  expect(result.graph.entities.map(({ id, name }) => [id, name])).toEqual([
+    ["morrel", "Monsieur Morrel"],
+    ["captain", "Edmond Dantes"],
+    ["captain_c2", "Captain Leclere"],
+  ]);
+  expect(result.graph.relationships).toEqual([{ fromId: "morrel", toId: "captain_c2", label: "Employs", revealedAt: 6 }]);
+  expect(result.graph.beats[0]?.presentEntityIds).toEqual(["morrel", "captain_c2"]);
 });

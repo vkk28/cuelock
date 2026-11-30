@@ -72,6 +72,8 @@ Full lore graphs are distributed to clients. The app enforces the spoiler bounda
 
 For live three-trial capture in Chrome, start the Studio in Vite development mode with your Firebase configuration and visit `/benchmark.html`. Use a registered local App Check debug token, activate Nano, and export the captured trials. To score the export, set `CUELOCK_JUDGE_ENDPOINT`, `CUELOCK_JUDGE_API_KEY`, `CUELOCK_JUDGE_MODEL`, and `CUELOCK_JUDGE_FAMILY` for a cross-family, JSON-capable Chat Completions endpoint.
 
+On `/benchmark.html`, **Prepare and test Nano** runs a streaming recap and a cited JSON answer through Firebase AI Logic using a synthetic fixture. It requires no Firebase credentials and reports Chrome model availability, inference source, and latency. Once the smoke test passes, keep the page open, disconnect networking, and select **Repeat device-only checks** to verify offline inference.
+
 The same page has a **Run compiler smoke test** button. It sends the bundled synthetic subtitles to Firebase AI Logic at MEDIUM and LOW and shows the model actually used, chunk latency, prompt tokens, and graph and index sizes. It runs independently of Nano and produces no Firestore writes. If your Firebase settings are in `.env.production.local`, start the dev server with `pnpm --filter @cuelock/studio dev --mode production`.
 
 **Run Path B calibration** on the same page compares 50 labeled candidate answers at MINIMAL and LOW with Gemini 3.5 Flash-Lite. It reports valid verdicts, failed requests, unsafe approvals, grounded refusals, latency, and input tokens. The JSON export includes partial results from a cancelled run. The full three-trial benchmark and human audit use separate evidence.

@@ -28,6 +28,8 @@ export function CompilerStudio({ uid, config, saved }: { uid?: string; config: C
 
   async function compile() {
     if (!file || !database || !uid || !cloudEnabled || busy) return;
+    const started = performance.now();
+    const resumed = Boolean(job.current);
     const controller = new AbortController();
     abort.current = controller;
     setStatus(job.current ? "Resuming compiler…" : "Reading source…");
@@ -44,7 +46,9 @@ export function CompilerStudio({ uid, config, saved }: { uid?: string; config: C
       const result = await currentJob.run({
         signal: controller.signal, onProgress: (current) => {
           setProgress(current);
-          setStatus(current.activeModel ? `Compiling chunk ${current.completed + 1} of ${current.total} with ${current.activeModel}…` : "Compiling lore and cursor index…");
+          setStatus(current.activeModel
+            ? `${current.retrying ? "Retrying" : "Compiling"} chunk ${current.completed + 1} of ${current.total} with ${current.activeModel}…`
+            : "Compiling lore and cursor index…");
         },
       });
       controller.signal.throwIfAborted();
@@ -57,7 +61,8 @@ export function CompilerStudio({ uid, config, saved }: { uid?: string; config: C
       const modelMs = result.chunks.reduce((sum, chunk) => sum + (chunk.elapsedMs ?? 0), 0);
       const usage = result.chunks.every((chunk) => chunk.promptTokens !== undefined) ?
         ` and ${result.chunks.reduce((sum, chunk) => sum + (chunk.promptTokens ?? 0), 0)} input tokens` : "";
-      const message = `Saved ${result.graph.title} (${utf8ByteLength(result.graph)} / ${MAX_GRAPH_BYTES} graph bytes, ${utf8ByteLength(result.index)} index bytes). ${models.join(", ")} at ${currentJob.thinkingLevel} used ${(modelMs / 1000).toFixed(1)} s${usage}.`;
+      const elapsedSeconds = ((performance.now() - started) / 1000).toFixed(1);
+      const message = `Saved ${result.graph.title} (${utf8ByteLength(result.graph)} / ${MAX_GRAPH_BYTES} graph bytes, ${utf8ByteLength(result.index)} index bytes). ${models.join(", ")} at ${currentJob.thinkingLevel} used ${(modelMs / 1000).toFixed(1)} s of model time${usage}. Saved in ${elapsedSeconds} s${resumed ? " on this attempt" : " end to end"}.`;
       setStatus(message);
       saved(result.graph, message);
     } catch (error) {

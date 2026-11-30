@@ -15,6 +15,12 @@
     <button id="start" type="button" disabled>Run evaluation</button>
     <button id="export" type="button" disabled>Export captured trials</button>
     <p id="status" role="status"></p>
+    <section aria-labelledby="nano-smoke-heading">
+      <h2 id="nano-smoke-heading">Nano smoke test</h2>
+      <p>Test streaming and cited JSON through Firebase AI Logic on-device. Runs with synthetic evidence and works without an App Check token.</p>
+      <button id="nano-smoke" type="button">Prepare and test Nano</button>
+      <pre id="nano-smoke-status" role="status"></pre>
+    </section>
     <section aria-labelledby="compiler-heading">
       <h2 id="compiler-heading">Compiler smoke test</h2>
       <p>Compile the bundled synthetic subtitles at MEDIUM and LOW to compare model latency and output sizes.</p>

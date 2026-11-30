@@ -49,7 +49,7 @@ export class ModelManager implements Generation {
   readonly recapModel: GenerativeModel;
   readonly citedStructuredModel: GenerativeModel;
   readonly #localRecap: GenerativeModel;
-  readonly #localCited?: GenerativeModel;
+  readonly #localCited: GenerativeModel;
   readonly #cloudRecap?: GenerativeModel;
   readonly #cloudCited?: GenerativeModel;
   readonly #config: { cloudFallbackModel: string; maxOutputTokens: number };
@@ -57,6 +57,7 @@ export class ModelManager implements Generation {
   #recapReady = false;
   #citedReady = false;
   #localReady = false;
+  #localCitedReady = false;
   #queue: Promise<unknown> = Promise.resolve();
 
   constructor(ai: AI, config: { cloudFallbackModel: string; maxOutputTokens: number }, cloudAllowed = true, instruction = CLOSED_WORLD) {
@@ -83,7 +84,7 @@ export class ModelManager implements Generation {
     this.recapModel = create(cloudAllowed ? InferenceMode.PREFER_ON_DEVICE : InferenceMode.ONLY_ON_DEVICE, false);
     this.citedStructuredModel = create(cloudAllowed ? InferenceMode.PREFER_ON_DEVICE : InferenceMode.ONLY_ON_DEVICE, true);
     this.#localRecap = cloudAllowed ? create(InferenceMode.ONLY_ON_DEVICE, false) : this.recapModel;
-    if (!cloudAllowed) this.#localCited = this.citedStructuredModel;
+    this.#localCited = cloudAllowed ? create(InferenceMode.ONLY_ON_DEVICE, true) : this.citedStructuredModel;
     if (cloudAllowed) {
       this.#cloudRecap = create(InferenceMode.ONLY_IN_CLOUD, false);
       this.#cloudCited = create(InferenceMode.ONLY_IN_CLOUD, true);
@@ -100,13 +101,15 @@ export class ModelManager implements Generation {
     const cited = this.citedStructuredModel.initializeDeviceModel();
     void browserAI.LanguageDetector?.create().then((value) => { this.#detector = value; }).catch(() => undefined);
     const local = this.#localRecap === this.recapModel ? recap : this.#localRecap.initializeDeviceModel();
-    return Promise.allSettled([recap, cited, local]).then(async ([free, json, offline]) => {
+    const localCited = this.#localCited === this.citedStructuredModel ? cited : this.#localCited.initializeDeviceModel();
+    return Promise.allSettled([recap, cited, local, localCited]).then(async ([free, json, offline, offlineJson]) => {
       // Firebase's prefer-device wrappers can resolve even when Chrome has no model.
       const available = await this.availability().then((value) => value === "available", () => false);
       this.#recapReady = available && free.status === "fulfilled";
       this.#citedReady = available && json.status === "fulfilled";
       this.#localReady = available && offline.status === "fulfilled";
-      return this.#recapReady && this.#citedReady && this.#localReady;
+      this.#localCitedReady = available && offlineJson.status === "fulfilled";
+      return this.#recapReady && this.#citedReady && this.#localReady && this.#localCitedReady;
     });
   }
 
@@ -117,7 +120,7 @@ export class ModelManager implements Generation {
 
   generate(prompt: string, route: Route, structured: boolean, signal: AbortSignal): Promise<ModelOutput> {
     const task = this.#queue.then(() => withBusyRetry(async (): Promise<ModelOutput> => {
-      const model = route === "device" ? (structured ? (this.#citedReady ? this.#localCited : undefined) : (this.#localReady ? this.#localRecap : undefined)) :
+      const model = route === "device" ? (structured ? (this.#localCitedReady ? this.#localCited : undefined) : (this.#localReady ? this.#localRecap : undefined)) :
         route === "cloud" || !(structured ? this.#citedReady : this.#recapReady) ? (structured ? this.#cloudCited : this.#cloudRecap) :
           structured ? this.citedStructuredModel : this.recapModel;
       if (!model) throw new Error("Requested inference path is unavailable");
@@ -127,7 +130,6 @@ export class ModelManager implements Generation {
       const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(25_000)]);
       if (structured) {
         ({ response } = await model.generateContent(prompt, { signal: requestSignal }));
-        ttftMs = performance.now() - start;
       } else {
         const result = await model.generateContentStream(prompt, { signal: requestSignal });
         void result.response.catch(() => undefined);

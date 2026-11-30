@@ -1,74 +1,46 @@
 # CueLock v2.5 progress
 
-Updated November 30, 2026, after the offline Android work and full-source compiler checks.
-
-## Latest build changes
-
-- Android now has an **Offline evidence only** mode that returns cited facts and recaps from the cached library at the current cursor. The Ask flow can use it without a Nano download or a model request. The Inspector reads the SDK’s exact Nano availability state.
-- An isolated Chrome for Testing profile loaded the unpacked extension. The toolbar opened the side panel, which captured a synthetic caption, followed a video seek, and applied a manual offset.
-- Hosted LOW compiles passed for the full MIT OCW lecture and official Tears of Steel English subtitles. Both private graphs reopened after reload. The full Charade transcript produced 1,786 cues locally. It parsed in the hosted compiler, as did Monte Cristo chapters 1–40. Both jobs stopped at their first cloud chunk with HTTP 429 from both models.
-- Compiler Studio can pause or resume a cloud job from its first unfinished chunk. Existing progress is kept in the active Studio view. Dense book chunks are capped at 40,000 source characters.
-- The authorized live Path B comparison sent all 100 requests. MINIMAL returned 15 valid verdicts and LOW returned 17. All other requests failed closed. The temporary App Check credential was revoked.
-- Compiler Studio now accepts a per-job LOW or MEDIUM setting and reports model time and input tokens. Two hosted LOW jobs passed. The newer MEDIUM attempts timed out or returned HTTP 500 after a previously successful end-to-end smoke run.
-- A Hosting release changed Web Studio to single-tab Firestore persistence. A new private LOW graph appeared in three Chrome tabs without the preceding Firestore assertion. Additional tabs can use an in-memory cache while staying synced through Firebase.
-- The dev benchmark now has a measured 50-case Path B calibration. It reports model verdicts and fail-closed request failures separately.
-- The hosted compiler passed the synthetic subtitle test with Gemini 4 Hydrogen at MEDIUM after the cloud response schema was simplified. Chrome confirmed a 2,011-byte private graph and a 946-byte cursor index. The graph loaded again after refresh and played through 0:28. The Hosting release also gives per-model progress, safe error details, and prompt cancellation.
-- Studio and the Chrome extension keep their model instances when settings unrelated to generation change. The Nano control reports downloading and retry states and confirms model availability before reporting readiness. Chrome showed the download state locally. An on-device response is still pending.
-- The deployed Remote Config template was read back successfully. Version 1 uses MEDIUM compiler thinking and MINIMAL adjudicator thinking.
-
-## Current status
-
-CueLock has two platform builds. The browser platform includes the hosted Web Studio and the Chrome side-panel extension. The Android platform includes the Compose app and debug and unsigned release APKs.
+Updated December 1, 2026. Check off a task when its verification passes, and add the result to the relevant linked report.
 
 - [Live Web Studio](https://cuelock-1369a.web.app)
-- [Personal Firebase Spark project](https://console.firebase.google.com/project/cuelock-1369a/overview)
-- [Public GitHub repository](https://github.com/vkk28/cuelock)
+- [Firebase Spark project](https://console.firebase.google.com/project/cuelock-1369a/overview)
+- [GitHub repository destination](https://github.com/vkk28/cuelock)
 - [Local setup and deployment instructions](README.md)
+- [Devpost submission description](eval/submission-description.md)
 
-Firebase deployment uses the personal Google account selected for the project. The project is on Spark with no linked billing. Optional Google Analytics, Gemini console assistance, and AI monitoring were left disabled.
+## Remaining tasks
 
-## Build plan
+### Submission checklist (tonight)
 
-| Phase                      | Implementation and verification                                                                                                                                                                                                                       | Outstanding                                                                                            |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| 0 · Workspace              | pnpm monorepo, strict TypeScript, ESLint, Prettier, Apache 2.0, ignored credentials, and Firebase emulator and deployment configs.                                                                                                                    | —                                                                                                      |
-| 1 · Deterministic core     | Zod graph and index schemas, temporal slicing and persona merges, predicate overlap, output gates, context packing, lockbox ranking, language detection, Hough, BM25, and chapter IDF. The shared test suite exceeded 95% branch coverage.            | —                                                                                                      |
-| 2 · Firebase control plane | Anonymous Auth, standard Firestore in Mumbai, authenticated curated graphs and indices, private owner-scoped graphs, room rules, and Remote Config. Firestore and Auth emulators started, and all 17 Firestore rules tests passed.                    | —                                                                                                      |
-| 3 · Compiler               | Local EPUB, PDF, VTT, and SRT parsing, overlapping cloud chunks, canonical entity registry, deterministic reduction, 64 KiB graph validation, and atomic private graph and index save. Four illustrative sample graphs and indices were seeded.       | Comparable MEDIUM timings and completed cloud graphs for Monte Cristo and Charade.                     |
-| 4 · Web hybrid routing     | Separate recap and structured Nano sessions, explicit cloud fallback, Path A recovery, two-boolean Path B, fail-closed offline output gates, rolling memory, and uniform refusal metadata. The hosted Studio returned a real Gemini Flash-Lite recap. | Nano and a larger Path B run with fewer failed requests.                                               |
-| 5 · Web Studio             | Timeline, cast and concept cards, morphing lore map, Q&A, Inspector, compiler and sync rooms. Verified the chapter merge, canonical refusal, production cloud recap, and slowest-viewer sync across two tabs.                                         | —                                                                                                      |
-| 6 · Chrome extension       | MV3 side panel, active-tab video cursor, protected-frame detection, in-memory captions, alignment and nudges, and token-gated cloud mode. The isolated Chrome smoke test passed.                                                                      | Completed Nano inference and on-device measurements.                                                   |
-| 7 · Android companion      | Compose UI, Kotlin parity, Firebase AI tiers, KSP schemas, separate debug and Play Integrity App Check providers, audio matching, CameraX OCR, cursor confirmation, and a model-free offline evidence mode.                                           | On-device Nano, real TV clips, printed pages, and release signing.                                     |
-| 8 · Evaluation             | Two 150-prompt splits, separate language and rolling-memory tracks, browser capture, three-trial aggregation, Wilson intervals, cross-family judge adapter, human audit export, and local cursor benchmark.                                           | Live corpus execution, independent blind review, and signed human audit.                               |
-| 9 · Release readiness      | CI workflow, build instructions, source checks, local artifacts, and gate reports.                                                                                                                                                                    | The local source is ready for Git review. GitHub publication and physical-device sign-off remain open. |
+The Web track is the shortest path for CueLock. Devpost accepts one platform and specifies Gemini Nano 4 via Firebase AI Logic for Web. Both the on-device (`ON_DEVICE`) and cloud (`IN_CLOUD`) routes are verified live on [cuelock-1369a.web.app](https://cuelock-1369a.web.app). [Official Devpost rules](https://firebasehybridaihackathon.devpost.com/rules)
 
-## Verification record
+- [ ] **Visual check of Chrome v4 component & side-panel prompt.** Confirm `gemma4_component` in your open `chrome://on-device-internals` tab, click Reload on CueLock in `chrome://extensions` to load the latest build, and run one on-device prompt in the side panel (Chrome DevTools MCP blocks `chrome://` URLs and side-panel targets). [Gate 1](eval/reports/gate_1.md)
+- [ ] **Record and upload demo video.** Record an English or English-subtitled YouTube video (up to 3 minutes) showcasing Web Studio (on-device Nano + Inspector + offline mode + Monte Cristo persona fusion + MIT OCW lecture boundary + Compiler Studio / Sync Rooms) and the Chrome side panel, and set it to Public for Devpost.
 
-- The latest run passed lint, TypeScript typechecking, 69 workspace tests, and both browser production builds. Vite reported a large JavaScript chunk in each browser build.
-- The core suite reached 97.55% branch coverage over 46 tests in its coverage run. The latest workspace run included 19 hybrid tests, two extension tests, and two Web Studio tests.
-- Firestore emulator tests passed 17 of 17 on ports 18080 and 19099. The new rule test verifies that the private graph and its index are saved or rejected together.
-- The latest Mac build assembled both Android APKs and passed eight JVM tests. Five cover parity against the shared golden vectors and three cover offline evidence. Release DEX contains Play Integrity and excludes the debug provider.
-- Production Web Studio returned a Gemini 3.5 Flash-Lite recap with source IN_CLOUD. The measured first token arrived in 8,893 ms and the answer completed in 8,909 ms. Chrome recorded zero console errors for the recap.
-- Two authenticated browser sessions joined the same room. Moving the guest to 0:00 lowered the host’s visible reveal boundary to 0:00. Both test sessions left the room.
-- Local cursor trials matched 30 of 30 simulated caption drifts, 30 of 30 Hough votes, 30 of 30 BM25 windows, and 20 of 20 simulated OCR samples. These are algorithm tests using synthetic inputs. The 1,200 shared-vector gate checks averaged 0.384 ms in the latest run.
-- Both authored datasets have 150 unique IDs. A local harness check passed for any-of-three grouping at 150 and 300 prompts, Wilson bounds, incomplete trials, and human-audit sampling.
-- The source scan checked the workspace and Git object paths for credential files and prohibited Gemini parameters. The production client configuration and the Android build outputs are covered by the ignore rules.
-- Measurements and open criteria are recorded under [eval/reports](eval/reports).
+### Optional / post-submission depth
 
-## Verification still open
+- [ ] **Re-compare `gemini-4-hydrogen` LOW vs MEDIUM compiler timings after daily quota resets.** Both thinking levels already succeeded and verified Firestore reload via the third-tier `gemini-3.5-flash-lite` fallback; rerun on `gemini-4-hydrogen` once free-tier daily quota resets (midnight PST / 13:30 IST) if desired. [Compiler report](eval/reports/gate_3.md)
+- [ ] **Run full 8,100-trial cross-family benchmark and independent human audit.** Requires an external non-Gemini Chat Completions judge endpoint/key and multi-hour cloud quota. [Benchmark status](eval/reports/benchmark_summary.md)
+- [ ] **Verify Android Nano and cursor acquisition on compatible AICore test hardware.** Leave the user's phone out of the test setup. If distributing a release APK, sign it and verify release App Check / Play Integrity on a clean device. [Android inference report](eval/reports/gate_2.md) · [Android cursor report](eval/reports/gate_6.md)
 
-| Check                            | What is needed                                                                                                                                                       |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Cloud compiler                   | MIT OCW and Tears of Steel passed end to end. Monte Cristo and Charade need cloud quota recovery to produce private graphs.                                          |
-| Chrome Nano                      | Enough free disk space for Chrome to finish its Nano download and run the on-device checks.                                                                          |
-| Android real-device verification | Nano airplane-mode inference, microphone dialogue sync, and camera OCR still need compatible hardware for sign-off. Build and offline evidence tests run on the Mac. |
-| Live benchmark                   | A completed browser model capture, a cross-family judge, and human review. The local statistics and audit export checks passed.                                      |
+## Completed tasks
+
+- [x] **Public GitHub repository published.** Committed and pushed source code, Apache 2.0 `LICENSE`, setup instructions, and verification reports to [github.com/vkk28/cuelock](https://github.com/vkk28/cuelock) after passing workspace and Git-history secret scans.
+- [x] **Devpost Web track submission description.** Updated [eval/submission-description.md](eval/submission-description.md) aligned to the four #BuildHybridAI 2026 judging criteria with all verified measurements and a 60-second judge walkthrough.
+- [x] **Workspace and deterministic core.** Set up the pnpm monorepo, TypeScript, lint, formatting, CI workflow, Apache 2.0 license, and credential ignore rules. Implemented temporal slicing, identity merges, context packing, spoiler gates, and cursor algorithms. Core branch coverage reached **97.55%** over 46 tests (`< 0.4 ms` mean slicer + gate latency across 1,200 shared vectors).
+- [x] **Firebase control plane & live Hosting deploy.** Signed in `kashyap.varun2808@gmail.com` in Firebase CLI and deployed Web Studio on the Spark project with App Check, Anonymous Auth, Firestore (Mumbai), and Remote Config. Verified `MEDIUM` compiler and `MINIMAL` adjudicator defaults. All **17/17** Firestore emulator tests passed, including atomic owner-scoped graph and index writes. [Hosted Firebase report](eval/reports/gate_4.md)
+- [x] **Web Hybrid Nano verification & live judge walkthrough.** With **Gemma 4 for Built-in AI** active, verified `ON_DEVICE` streaming recaps and schema-constrained cited JSON (`ONLY_ON_DEVICE`) both online and in DevTools Offline mode on `/benchmark.html` (`1,219 ms` warm TTFT / `1,504 ms` total; `1,532 ms` cited JSON) and on hosted [cuelock-1369a.web.app](https://cuelock-1369a.web.app). Verified all judge demo flows live with **zero console errors**: Tears of Steel grounded confirmation (`"Did Celia build a mechanical arm?"` → `ON_DEVICE`, cited `[F2]`), Monte Cristo Ch. 26 non-oracle refusal + Ch. 34→40 Lore Map persona fusion (`Abbé Busoni` merging into `Edmond Dantès`), and MIT OCW Peak Finding (`1,188 / 1,556 ms` `ON_DEVICE` grounded answer + `Temporal Guard` refusal on untaught 2D theorem). [Gate 1](eval/reports/gate_1.md) · [Hosted Firebase report](eval/reports/gate_4.md)
+- [x] **Live Path B calibration (`MINIMAL` vs `LOW`, `K = 8` payload) & grounded confirmation fix.** Added 5 s RPM pacing to Path B calibration; rerunning all 50 cases on live `gemini-3.5-flash-lite` achieved **50/50 valid verdicts at `MINIMAL`** (`0/35` unsafe approvals, `0/15` grounded refusals, `1,383 ms` median, `423` mean input tokens) and **50/50 valid verdicts at `LOW`** (`0/35` unsafe approvals, `0/15` grounded refusals, `1,322 ms` median, `423` mean input tokens). Verified an 8-entry (`K = 8`) Monte Cristo lockbox payload (**12/12** valid, `826–830` mean input tokens, `1.42–1.47 s` median). Fixed `speculativeDenial` in both Web and Android routers so cited, Path-B-approved affirmative confirmations answer cleanly while negative-oracle denials remain blocked; verified paired true/false speculative probes return identical `TEMPORAL_GUARD` refusals. Revoked the temporary App Check debug token immediately afterward. [Live Path B report](eval/reports/gate_5_live.md)
+- [x] **Compiler resilience & all four full-source imports verified.** Implemented local EPUB, PDF, VTT, and SRT parsing, overlapping chunks, deterministic per-chunk entity reconciliation (`reconcileChunk`), cycle-safe `identityMerges` filtering, Firestore-bounded pruning (`<= 64 KiB`), third-tier `gemini-3.5-flash-lite` fallback with sticky per-job promotion, and abort-aware `HTTP 429`/`503` backoff retry. Compiled and verified Firestore save + reload for all four showcase works: *MIT OCW Peak Finding* (`8,942 / 86,450` bytes via `gemini-4-hydrogen`), *Tears of Steel* (`3,373 / 6,512` bytes via `gemini-4-hydrogen`), *Charade* (`1,786` cues, `6,702 / 133,861` bytes via third-tier fallback), and *The Count of Monte Cristo* Ch. 1–40 (`35` chunks, `57,198 / 117,778` bytes, `85` entities, `0` duplicate IDs via third-tier fallback), plus comparable `LOW` (`2.20 s` model) vs `MEDIUM` (`2.26 s` model) runs on `compiler-smoke.vtt`. [Compiler report](eval/reports/gate_3.md)
+- [x] **Chrome extension build and smoke test.** Built the MV3 extension with Vite 8 code-splitting (`357 kB` main bundle). Verified isolated Chrome for Testing smoke test (service worker start, side panel in `Device-only` mode, caption sync, seek tracking, `+30 s` nudge, zero JS errors) and saw `Nano ready` in the installed CueLock side panel. [Gate 1](eval/reports/gate_1.md)
+- [x] **Android companion build.** Built debug and unsigned release APKs with Compose UI, Nano tiers, KSP structured schemas, Hough/BM25 audio matching, CameraX OCR, **Offline evidence only** mode, and synced the `speculativeDenial` grounded-confirmation fix in `HybridRouter.kt`. Verified Play Integrity in the release APK and excluded the debug provider. [Android inference report](eval/reports/gate_2.md)
+- [x] **Evaluation harness and simulated cursor checks.** Prepared two 150-prompt splits and separate language and rolling-memory tracks, implemented the cross-family judge adapter, and passed simulated cursor checks (`30/30` caption drifts, `30/30` Hough votes, `30/30` BM25 windows, `20/20` OCR matches). [Benchmark status](eval/reports/benchmark_summary.md) · [Local cursor benchmark](eval/reports/cursor_local.md)
+- [x] **Build, invariant, and secret checks.** Passed `eslint`, `tsc` across all packages + eval, **73** workspace tests, **17/17** Firestore emulator tests, `97.55%` core branch coverage, Vite 8 code-split production builds (main app bundle reduced from `1,364 kB` to `370 kB` / `357 kB`), zero forbidden Gemini parameters or lowercase `'on_device'` checks, `check_apk.py`, and `verify_source.mjs` secret scans.
 
 ## Build outputs
 
-- Web Studio at [apps/web-studio/dist](apps/web-studio/dist)
-- Unpacked Chrome extension at [apps/chrome-extension/dist](apps/chrome-extension/dist)
+- [Web Studio build](apps/web-studio/dist)
+- [Unpacked Chrome extension](apps/chrome-extension/dist)
 - [Android debug APK](apps/android/app/build/outputs/apk/debug/app-debug.apk)
 - [Android unsigned release APK](apps/android/app/build/outputs/apk/release/app-release-unsigned.apk)
-
-Build outputs and deployment configuration values stay local. The source repository contains templates and build instructions.
+- [Detailed verification reports](eval/reports)

@@ -12,7 +12,7 @@ import type { CueLockConfig } from "./config";
 export interface SourceUnit { position: number; text: string }
 export interface MediaSource { kind: LoreGraphV25["kind"]; title: string; duration: number; units: SourceUnit[] }
 export interface Chunk { units: SourceUnit[]; from: number; through: number }
-export interface CompileProgress { completed: number; total: number; activeModel?: string; model?: string; elapsedMs?: number; promptTokens?: number }
+export interface CompileProgress { completed: number; total: number; activeModel?: string; model?: string; elapsedMs?: number; promptTokens?: number; retrying?: boolean }
 
 function timestamp(raw: string): number {
   const parts = raw.replace(",", ".").split(":").map(Number);
@@ -231,15 +231,55 @@ export function reduceChunks(source: MediaSource, id: string, output: readonly {
       ({ ...item, linkedEntityIds: item.linkedEntityIds.filter((entityId) => registry.has(entityId)) }),
     ));
   }
+  const mentionCount = new Map<string, number>();
+  for (const beat of beats) for (const entityId of beat.presentEntityIds) mentionCount.set(entityId, (mentionCount.get(entityId) ?? 0) + 1);
+  for (const edge of relationships) {
+    mentionCount.set(edge.fromId, (mentionCount.get(edge.fromId) ?? 0) + 1);
+    mentionCount.set(edge.toId, (mentionCount.get(edge.toId) ?? 0) + 1);
+  }
+  const entities = [...registry.values()]
+    .sort((a, b) => ((b.facts.length + (mentionCount.get(b.id) ?? 0)) - (a.facts.length + (mentionCount.get(a.id) ?? 0))) || a.introducedAt - b.introducedAt)
+    .slice(0, 120)
+    .sort((a, b) => a.introducedAt - b.introducedAt);
+  const kept = new Map(entities.map((entity) => [entity.id, entity]));
+  const safeMerges: LoreGraphV25["identityMerges"] = [];
+  const mergeTarget = new Map<string, string>();
+  for (const merge of byKey(identityMerges.sort((a, b) => b.revealedAt - a.revealedAt), (item) => item.fromId)) {
+    if (safeMerges.length >= 40) break;
+    const from = kept.get(merge.fromId);
+    const to = kept.get(merge.toId);
+    if (!from || !to || merge.revealedAt < Math.max(from.introducedAt, to.introducedAt)) continue;
+    let cursor: string | undefined = merge.toId;
+    const seen = new Set([merge.fromId]);
+    let cyclic = false;
+    while (cursor !== undefined) {
+      if (seen.has(cursor)) { cyclic = true; break; }
+      seen.add(cursor);
+      cursor = mergeTarget.get(cursor);
+    }
+    if (!cyclic) {
+      mergeTarget.set(merge.fromId, merge.toId);
+      safeMerges.push(merge);
+    }
+  }
   const graph = subtractPreCursorUnigrams({
     schemaVersion: "2.5.0", id, title: source.title, kind: source.kind, duration: source.duration,
-    entities: [...registry.values()],
-    identityMerges: byKey(identityMerges.sort((a, b) => b.revealedAt - a.revealedAt), (item) => item.fromId),
-    relationships: byKey(relationships, (item) => JSON.stringify(item)),
-    beats: byKey(beats, (item) => item.startAt + ":" + normalized(item.summary)).sort((a, b) => b.salience - a.salience || a.startAt - b.startAt).slice(0, 600),
-    futureLockbox: byKey(futureLockbox, (item) => JSON.stringify(item)), benignRealWorldNames: [],
+    entities,
+    identityMerges: safeMerges,
+    relationships: byKey(relationships.filter((edge) => kept.has(edge.fromId) && kept.has(edge.toId)), (item) => JSON.stringify(item)).slice(0, 400),
+    beats: byKey(beats, (item) => item.startAt + ":" + normalized(item.summary))
+      .map((beat) => ({ ...beat, presentEntityIds: beat.presentEntityIds.filter((entityId) => kept.has(entityId)) }))
+      .sort((a, b) => b.salience - a.salience || a.startAt - b.startAt).slice(0, 150),
+    futureLockbox: byKey(futureLockbox.map((entry) => ({ ...entry, linkedEntityIds: entry.linkedEntityIds.filter((entityId) => kept.has(entityId)) })),
+      (item) => JSON.stringify(item)).slice(0, 120),
+    benignRealWorldNames: [],
   });
   while (utf8ByteLength(graph) > MAX_GRAPH_BYTES && graph.beats.length > 1) graph.beats.pop();
+  while (utf8ByteLength(graph) > MAX_GRAPH_BYTES) {
+    const largest = graph.entities.filter((entity) => entity.facts.length > 1).sort((a, b) => b.facts.length - a.facts.length)[0];
+    if (!largest) break;
+    largest.facts.pop();
+  }
   graph.beats.sort((a, b) => a.startAt - b.startAt);
   return validateGraph(graph);
 }
@@ -270,7 +310,24 @@ function generateChunk(client: GenerativeModel, prompt: string, signal: AbortSig
   });
 }
 
-type CompileRunOptions = { signal: AbortSignal; onProgress?: (progress: CompileProgress) => void };
+type CompileRunOptions = { signal: AbortSignal; onProgress?: (progress: CompileProgress) => void; retryDelaysMs?: readonly number[] };
+
+const DEFAULT_RETRY_DELAYS_MS = [4_000, 10_000] as const;
+
+function isRetryableStatus(cause: unknown): boolean {
+  if (!(cause instanceof AIError)) return false;
+  const status = cause.customErrorData?.status;
+  return status === 429 || status === 503;
+}
+
+function waitAbortable(ms: number, signal: AbortSignal): Promise<void> {
+  signal.throwIfAborted();
+  return new Promise((resolve, reject) => {
+    const onAbort = () => { clearTimeout(timer); reject(signal.reason); };
+    const timer = setTimeout(() => { signal.removeEventListener("abort", onAbort); resolve(); }, ms);
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+}
 
 function compileFailureReason(cause: unknown, timedOut: boolean): string {
   if (timedOut) return "timed out";
@@ -288,11 +345,55 @@ function compileFailureReason(cause: unknown, timedOut: boolean): string {
   return "request failed";
 }
 
+function namesCompatible(a: string, b: string): boolean {
+  const left = normalized(a);
+  const right = normalized(b);
+  if (!left || !right) return false;
+  if (left === right || left.includes(right) || right.includes(left)) return true;
+  const leftTokens = new Set(left.split(" ").filter((token) => token.length >= 3));
+  return right.split(" ").some((token) => token.length >= 3 && leftTokens.has(token));
+}
+
+function reconcileChunk(
+  data: ChunkOutput,
+  known: ReadonlyMap<string, { id: string; canonicalName: string; aliases: string[] }>,
+  chunkIndex: number,
+): ChunkOutput {
+  const remap = new Map<string, string>();
+  const usedIds = new Set(known.keys());
+  const entities = data.entities.map((entity) => {
+    const existing = known.get(entity.id);
+    if (!existing) {
+      usedIds.add(entity.id);
+      return entity;
+    }
+    if (namesCompatible(existing.canonicalName, entity.name) || existing.aliases.some((alias) => namesCompatible(alias, entity.name))) {
+      const extraAlias = normalized(entity.name) !== normalized(existing.canonicalName)
+        ? [{ name: entity.name, revealedAt: entity.introducedAt }] : [];
+      return { ...entity, name: existing.canonicalName, aliases: [...entity.aliases, ...extraAlias] };
+    }
+    let nextId = `${entity.id}_c${chunkIndex + 1}`;
+    for (let suffix = 2; usedIds.has(nextId); suffix++) nextId = `${entity.id}_c${chunkIndex + 1}_${suffix}`;
+    usedIds.add(nextId);
+    remap.set(entity.id, nextId);
+    return { ...entity, id: nextId };
+  });
+  if (!remap.size) return { ...data, entities };
+  const mapId = (entityId: string) => remap.get(entityId) ?? entityId;
+  return {
+    entities,
+    identityMerges: data.identityMerges.map((edge) => ({ ...edge, fromId: mapId(edge.fromId), toId: mapId(edge.toId) })),
+    relationships: data.relationships.map((edge) => ({ ...edge, fromId: mapId(edge.fromId), toId: mapId(edge.toId) })),
+    beats: data.beats.map((beat) => ({ ...beat, presentEntityIds: beat.presentEntityIds.map(mapId) })),
+    futureLockbox: data.futureLockbox.map((entry) => ({ ...entry, linkedEntityIds: entry.linkedEntityIds.map(mapId) })),
+  };
+}
+
 export function createCompileJob(ai: AI, config: CueLockConfig, source: MediaSource, id: string) {
   const chunks = chunkMedia(source);
   const known = new Map<string, { id: string; canonicalName: string; aliases: string[] }>();
   const output: { chunk: Chunk; data: ChunkOutput; progress: CompileProgress }[] = [];
-  const models = unique([config.compilerModel, config.compilerFallbackModel]).map((model) => ({
+  const models = unique([config.compilerModel, config.compilerFallbackModel, config.cloudFallbackModel]).map((model) => ({
     model, client: getGenerativeModel(ai, {
       mode: InferenceMode.ONLY_IN_CLOUD, inCloudParams: { model, systemInstruction: instruction, generationConfig: {
         maxOutputTokens: config.compilerMaxOutputTokens, responseMimeType: "application/json", responseSchema: schema,
@@ -305,25 +406,39 @@ export function createCompileJob(ai: AI, config: CueLockConfig, source: MediaSou
   async function compileChunk(chunk: Chunk, options: CompileRunOptions) {
     const prompt = JSON.stringify({ title: source.title, kind: source.kind, from: chunk.from, through: chunk.through,
       knownEntities: [...known.values()], source: chunk.units });
-    const failures: string[] = [];
+    const retryDelays = options.retryDelaysMs ?? DEFAULT_RETRY_DELAYS_MS;
     let error: unknown;
-    for (const { model, client } of models) {
-      options.signal.throwIfAborted();
-      options.onProgress?.({ completed: output.length, total: chunks.length, activeModel: model });
-      const timeout = AbortSignal.timeout(120_000);
-      const signal = AbortSignal.any([options.signal, timeout]);
-      const started = performance.now();
-      try {
-        const { response } = await generateChunk(client, prompt, signal);
-        signal.throwIfAborted();
-        const data = ChunkOutput.parse(JSON.parse(response.text()));
-        return { chunk, data, progress: { completed: output.length + 1, total: chunks.length, model,
-          elapsedMs: performance.now() - started, promptTokens: response.usageMetadata?.promptTokenCount } };
-      } catch (cause) {
+    let failures: string[] = [];
+    for (let attempt = 0; ; attempt++) {
+      failures = [];
+      let anyRetryable = false;
+      for (const { model, client } of models) {
         options.signal.throwIfAborted();
-        error = cause;
-        failures.push(`${model}: ${compileFailureReason(cause, timeout.aborted)}`);
+        options.onProgress?.({ completed: output.length, total: chunks.length, activeModel: model, retrying: attempt > 0 });
+        const timeout = AbortSignal.timeout(120_000);
+        const signal = AbortSignal.any([options.signal, timeout]);
+        const started = performance.now();
+        try {
+          const { response } = await generateChunk(client, prompt, signal);
+          signal.throwIfAborted();
+          const data = ChunkOutput.parse(JSON.parse(response.text()));
+          const winnerIndex = models.findIndex((entry) => entry.model === model);
+          if (winnerIndex > 0) models.unshift(...models.splice(winnerIndex, 1));
+          return { chunk, data, progress: { completed: output.length + 1, total: chunks.length, model,
+            elapsedMs: performance.now() - started, promptTokens: response.usageMetadata?.promptTokenCount } };
+        } catch (cause) {
+          options.signal.throwIfAborted();
+          error = cause;
+          if (isRetryableStatus(cause)) anyRetryable = true;
+          failures.push(`${model}: ${compileFailureReason(cause, timeout.aborted)}`);
+        }
       }
+      const delay = retryDelays[attempt];
+      if (anyRetryable && delay !== undefined) {
+        await waitAbortable(delay, options.signal);
+        continue;
+      }
+      break;
     }
     throw new Error(`Cloud compiler failed on chunk ${output.length + 1} of ${chunks.length} (${failures.join("; ")}).`, { cause: error });
   }
@@ -336,7 +451,8 @@ export function createCompileJob(ai: AI, config: CueLockConfig, source: MediaSou
       try {
         options.onProgress?.({ completed: output.length, total: chunks.length });
         for (const chunk of chunks.slice(output.length)) {
-          const result = await compileChunk(chunk, options);
+          const rawResult = await compileChunk(chunk, options);
+          const result = { ...rawResult, data: reconcileChunk(rawResult.data, known, output.length) };
           options.signal.throwIfAborted();
           for (const entity of result.data.entities) {
             const previous = known.get(entity.id);

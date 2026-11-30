@@ -43,7 +43,7 @@ private const val CONTRACT = "You are CueLock. Answer only using the supplied wa
 private val refusalPattern = Regex("not yet revealed|(?:cannot|can't|unable to) (?:answer|tell|determine)|not enough (?:information|evidence|context)|no evidence", RegexOption.IGNORE_CASE)
 private val citationPattern = Regex("\\[([FB])_?(\\d+)\\]")
 private val citationId = Regex("^([FB])(\\d+)$")
-private val speculativeDenial = Regex("\\b(?:no|yes|does not|isn't|did not|was not|neither|never)\\b", RegexOption.IGNORE_CASE)
+private val speculativeDenial = Regex("\\b(?:no|does not|isn't|did not|was not|neither|never)\\b", RegexOption.IGNORE_CASE)
 
 @Serializable
 @Generable

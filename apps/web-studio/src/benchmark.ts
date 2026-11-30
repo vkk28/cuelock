@@ -9,7 +9,9 @@ import splitB from "../../../eval/datasets/split_b_blind.jsonl?raw";
 import compilerFixture from "../../../eval/assets/compiler-smoke.vtt?raw";
 import { utf8ByteLength } from "@cuelock/core";
 import type { CompileProgress } from "@cuelock/hybrid-web/compiler";
+import { initializeApp } from "firebase/app";
 import { getToken } from "firebase/app-check";
+import { getAI, GoogleAIBackend } from "firebase/ai";
 
 const tokenField = document.querySelector<HTMLInputElement>("#token")!;
 const connectButton = document.querySelector<HTMLButtonElement>("#connect")!;
@@ -17,6 +19,8 @@ const nanoButton = document.querySelector<HTMLButtonElement>("#nano")!;
 const startButton = document.querySelector<HTMLButtonElement>("#start")!;
 const exportButton = document.querySelector<HTMLButtonElement>("#export")!;
 const status = document.querySelector<HTMLElement>("#status")!;
+const nanoSmokeButton = document.querySelector<HTMLButtonElement>("#nano-smoke")!;
+const nanoSmokeStatus = document.querySelector<HTMLElement>("#nano-smoke-status")!;
 const compilerButton = document.querySelector<HTMLButtonElement>("#compiler")!;
 const compilerStatus = document.querySelector<HTMLElement>("#compiler-status")!;
 const calibrationButton = document.querySelector<HTMLButtonElement>("#path-b")!;
@@ -27,6 +31,52 @@ const paths: Path[] = ["cloud", "device", "offline"];
 const splits = new Map([["split_a_structured", splitA], ["split_b_blind", splitB]]);
 const rows: RawRow[] = [];
 const parsePrompts = (raw: string): PromptCase[] => raw.trim().split(/\r?\n/).map((line) => JSON.parse(line) as PromptCase);
+
+const smokeApp = initializeApp({ apiKey: "local-demo", appId: "1:0:web:cuelock-smoke", projectId: "demo-cuelock" }, "nano-smoke");
+const smokeManager = new ModelManager(getAI(smokeApp, { backend: new GoogleAIBackend() }), defaultConfig);
+let smokeReady = false;
+void smokeManager.availability().then((availability) => {
+  if (!nanoSmokeButton.disabled) nanoSmokeStatus.textContent = `Chrome model availability: ${availability}.`;
+}, () => undefined);
+nanoSmokeButton.onclick = async () => {
+  nanoSmokeButton.disabled = true;
+  const results = [navigator.onLine ? "Browser reports online." : "Browser reports offline."];
+  const render = (pending?: string) => { nanoSmokeStatus.textContent = [...results, ...(pending ? [pending] : [])].join("\n"); };
+  try {
+    if (!smokeReady) {
+      render("Chrome is preparing Gemini Nano…");
+      smokeReady = await smokeManager.enableOnDeviceAI((fraction) => render(`Chrome download ${Math.round(fraction * 100)}%.`));
+      const availability = await smokeManager.availability();
+      results.push(`Chrome model availability: ${availability}.`);
+    }
+    if (!smokeReady) { results.push("Firebase could not prepare the required Nano routes."); return; }
+    const signal = new AbortController().signal;
+    const evidence = 'Watched evidence: [F1] Nika tied the brass key to a red ribbon.\nQuestion: ';
+    for (const structured of [false, true]) {
+      const label = structured ? "Cited JSON" : "Streaming recap";
+      render(`Testing ${label.toLowerCase()}…`);
+      const started = performance.now();
+      try {
+        const output = await smokeManager.generate(evidence + (structured ? '"What did Nika tie to the red ribbon?"' : '"Recap what happened so far in one sentence."'), "device", structured, signal);
+        const total = Math.round(performance.now() - started);
+        const answer = structured ? JSON.parse(output.text) : undefined;
+        const grounded = /brass key/i.test(structured ? String(answer?.answer ?? "") : output.text) &&
+          (!structured || (answer?.status === "GROUNDED" && Array.isArray(answer.citedFactIds) &&
+            answer.citedFactIds.length === 1 && /^\[?F_?1\]?$/.test(answer.citedFactIds[0])));
+        const firstToken = output.ttftMs === undefined ? "" : ` · ${Math.round(output.ttftMs)} ms to first token`;
+        results.push(`${label} ${grounded ? "passed" : "failed grounding check"} · ${output.source} · ${output.model ?? "model unreported"}${firstToken} · ${total} ms total`, output.text);
+      } catch (error) {
+        results.push(`${label} failed · ${error instanceof Error ? error.message : "Unknown inference error"}`);
+      }
+    }
+  } catch (error) {
+    results.push(error instanceof Error ? error.message : "Could not prepare Nano.");
+  } finally {
+    nanoSmokeButton.disabled = false;
+    nanoSmokeButton.textContent = smokeReady ? "Repeat device-only checks" : "Retry Nano smoke test";
+    render();
+  }
+};
 
 function download(content: string, type: string, filename: string) {
   const url = URL.createObjectURL(new Blob([content], { type }));
@@ -80,11 +130,22 @@ connectButton.onclick = async () => {
         levels: Object.fromEntries([...results].map(([level, trials]) => [level, { summary: summarizePathB(trials), trials }])) }, null, 2) + "\n",
       "application/json", "cuelock-path-b-calibration.json");
       calibrationStatus.textContent = render();
+      let lastRequestAt = 0;
+      const minIntervalMs = 4200;
       for (const [index, test] of cases.entries()) {
         const levels = [...results.keys()];
         if (index % 2) levels.reverse();
         for (const level of levels) {
           controller.signal.throwIfAborted();
+          const waitMs = lastRequestAt ? Math.max(0, minIntervalMs - (performance.now() - lastRequestAt)) : 0;
+          if (waitMs > 0) {
+            await new Promise<void>((resolve, reject) => {
+              const onAbort = () => { clearTimeout(timer); reject(controller.signal.reason); };
+              const timer = setTimeout(() => { controller.signal.removeEventListener("abort", onAbort); resolve(); }, waitMs);
+              controller.signal.addEventListener("abort", onAbort, { once: true });
+            });
+          }
+          lastRequestAt = performance.now();
           const trial = await runPathBTrial(test, currentConfig, controller.signal, reviewers.get(level)!.evaluateMeasured);
           controller.signal.throwIfAborted();
           results.get(level)!.push(trial);
