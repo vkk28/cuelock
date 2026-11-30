@@ -1,0 +1,76 @@
+{
+  "parameters": {
+    "compilerModel": {
+      "defaultValue": {
+        "value": "gemini-4-hydrogen"
+      },
+      "valueType": "STRING"
+    },
+    "compilerFallbackModel": {
+      "defaultValue": {
+        "value": "gemini-3.8-flash"
+      },
+      "valueType": "STRING"
+    },
+    "compilerThinkingLevel": {
+      "defaultValue": {
+        "value": "MEDIUM"
+      },
+      "valueType": "STRING"
+    },
+    "compilerMaxOutputTokens": {
+      "defaultValue": {
+        "value": "16384"
+      },
+      "valueType": "NUMBER"
+    },
+    "cloudFallbackModel": {
+      "defaultValue": {
+        "value": "gemini-3.5-flash-lite"
+      },
+      "valueType": "STRING"
+    },
+    "adjudicatorModel": {
+      "defaultValue": {
+        "value": "gemini-3.5-flash-lite"
+      },
+      "valueType": "STRING"
+    },
+    "adjudicatorThinkingLevel": {
+      "defaultValue": {
+        "value": "MINIMAL"
+      },
+      "valueType": "STRING"
+    },
+    "webInputTokenBudget": {
+      "defaultValue": {
+        "value": "3200"
+      },
+      "valueType": "NUMBER"
+    },
+    "androidInputTokenBudget": {
+      "defaultValue": {
+        "value": "1800"
+      },
+      "valueType": "NUMBER"
+    },
+    "maxOutputTokens": {
+      "defaultValue": {
+        "value": "220"
+      },
+      "valueType": "NUMBER"
+    },
+    "predicateOverlapTau": {
+      "defaultValue": {
+        "value": "0.35"
+      },
+      "valueType": "NUMBER"
+    },
+    "featuredGraphIds": {
+      "defaultValue": {
+        "value": "[\"tears-of-steel-cc\",\"monte-cristo-pg\",\"mit-ocw-lecture-cc\",\"charade-1963-uspd\"]"
+      },
+      "valueType": "JSON"
+    }
+  }
+}

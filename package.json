@@ -1,0 +1,39 @@
+{
+  "name": "cuelock",
+  "private": true,
+  "version": "2.5.0",
+  "type": "module",
+  "packageManager": "pnpm@12.10.1",
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @cuelock/studio dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck && tsc -p tsconfig.eval.json",
+    "test": "pnpm -r test",
+    "coverage": "pnpm --filter @cuelock/core coverage",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "emulators": "firebase emulators:start --config firebase/firebase.json --project demo-cuelock --only firestore,auth",
+    "test:rules": "firebase emulators:exec --config firebase/firebase.json --project demo-cuelock --only firestore,auth 'pnpm --filter @cuelock/rules-tests test'",
+    "check:firewall": "node --import tsx eval/scripts/local_gates.ts",
+    "benchmark": "node --import tsx eval/scripts/run_benchmark.ts",
+    "benchmark:cursor": "node --import tsx eval/scripts/cursor_bench.ts",
+    "seed:showcase": "node firebase/seed-showcase.mjs",
+    "deploy:firebase": "firebase deploy --config firebase.deploy.json --only hosting,firestore,remoteconfig"
+  },
+  "devDependencies": {
+    "@cuelock/core": "workspace:*",
+    "@cuelock/hybrid-web": "workspace:*",
+    "@eslint/js": "^9.39.0",
+    "@types/node": "^24.10.0",
+    "eslint": "^9.39.0",
+    "firebase-tools": "15.37.0",
+    "prettier": "^3.6.2",
+    "tsx": "^4.20.6",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.46.3",
+    "vitest": "5.1.2"
+  }
+}

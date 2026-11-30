@@ -1,0 +1,13 @@
+{
+  "indexes": [],
+  "fieldOverrides": [
+    { "collectionGroup": "indices", "fieldPath": "postings", "indexes": [] },
+    { "collectionGroup": "indices", "fieldPath": "idf", "indexes": [] },
+    { "collectionGroup": "indices", "fieldPath": "fallbackWindows", "indexes": [] },
+    { "collectionGroup": "indices", "fieldPath": "chapters", "indexes": [] },
+    { "collectionGroup": "graphs", "fieldPath": "entities", "indexes": [] },
+    { "collectionGroup": "graphs", "fieldPath": "futureLockbox", "indexes": [] },
+    { "collectionGroup": "public_graphs", "fieldPath": "entities", "indexes": [] },
+    { "collectionGroup": "public_graphs", "fieldPath": "futureLockbox", "indexes": [] }
+  ]
+}

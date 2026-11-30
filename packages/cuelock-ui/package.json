@@ -1,0 +1,14 @@
+{
+  "name": "@cuelock/ui",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.tsx", "./styles.css": "./src/styles.css" },
+  "scripts": { "typecheck": "tsc -p tsconfig.json" },
+  "dependencies": {
+    "@cuelock/core": "workspace:*",
+    "@cuelock/hybrid-web": "workspace:*",
+    "lucide-react": "^0.577.0",
+    "react": "^19.2.0"
+  },
+  "devDependencies": { "@types/react": "^19.2.0" }
+}

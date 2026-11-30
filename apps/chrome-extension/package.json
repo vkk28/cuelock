@@ -1,0 +1,16 @@
+{
+  "name": "@cuelock/chrome-extension",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "vite build && node build-extension.mjs", "typecheck": "tsc -p tsconfig.json", "test": "vitest run" },
+  "dependencies": {
+    "@cuelock/core": "workspace:*",
+    "@cuelock/hybrid-web": "workspace:*",
+    "@cuelock/ui": "workspace:*",
+    "firebase": "13.4.0",
+    "lucide-react": "^0.577.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": { "@types/chrome": "^0.1.30", "@types/react": "^19.2.0", "@types/react-dom": "^19.2.0", "vite": "8.4.0" }
+}

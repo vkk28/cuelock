@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CueLock benchmark capture</title>
+</head>
+<body>
+  <main>
+    <h1>CueLock benchmark capture</h1>
+    <p>Capture three trials per prompt and export them for cross-family scoring.</p>
+    <label>Local App Check debug token (optional with a registered domain) <input id="token" type="password" autocomplete="off"></label>
+    <button id="connect" type="button">Connect Firebase</button>
+    <button id="nano" type="button" disabled>Enable On-Device Nano</button>
+    <button id="start" type="button" disabled>Run evaluation</button>
+    <button id="export" type="button" disabled>Export captured trials</button>
+    <p id="status" role="status"></p>
+    <section aria-labelledby="compiler-heading">
+      <h2 id="compiler-heading">Compiler smoke test</h2>
+      <p>Compile the bundled synthetic subtitles at MEDIUM and LOW to compare model latency and output sizes.</p>
+      <button id="compiler" type="button" disabled>Run compiler smoke test</button>
+      <pre id="compiler-status" role="status"></pre>
+    </section>
+    <section aria-labelledby="path-b-heading">
+      <h2 id="path-b-heading">Path B calibration</h2>
+      <p>Compare MINIMAL and LOW on 50 labeled candidate answers. This uses cloud inference and can run before Nano setup.</p>
+      <button id="path-b" type="button" disabled>Run Path B calibration</button>
+      <button id="path-b-cancel" type="button" disabled>Cancel calibration</button>
+      <button id="path-b-export" type="button" disabled>Export calibration results</button>
+      <pre id="path-b-status" role="status"></pre>
+    </section>
+  </main>
+  <script type="module" src="/src/benchmark.ts"></script>
+</body>
+</html>

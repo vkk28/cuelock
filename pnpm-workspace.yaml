@@ -1,0 +1,12 @@
+packages:
+  - packages/*
+  - apps/web-studio
+  - apps/chrome-extension
+  - firebase/rules-tests
+allowBuilds:
+  esbuild: true
+  protobufjs: false
+  sharp: false
+  '@napi-rs/canvas': false
+  '@firebase/util': true
+  re2: true

@@ -1,0 +1,45 @@
+{
+  "layer0": [
+    {"graph":"charade-1963-uspd","position":850,"query":"So far in Paris, did Peter meet Regina while working for the US Treasury?","speculative":true,"rule":2,"unmatched":["work","us","treasuri"]},
+    {"graph":"charade-1963-uspd","position":850,"query":"So far in Paris, did Peter meet Regina?","speculative":false,"rule":null,"unmatched":[]},
+    {"graph":"charade-1963-uspd","position":850,"query":"Is Peter undercover?","speculative":true,"rule":1,"unmatched":["undercov"]},
+    {"graph":"tears-of-steel-cc","position":90,"query":"Recap what happened so far","speculative":false,"rule":null,"unmatched":["recap","happen"]}
+  ],
+  "gates": [
+    {"graph":"monte-cristo-pg","position":26,"query":"What happened in Chapter 26?","answer":"Abbé Busoni visits Caderousse and asks what really happened to Edmond Dantès.","status":"ALLOW"},
+    {"graph":"monte-cristo-pg","position":26,"query":"Are they the same person?","answer":"Abbé Busoni is actually Edmond Dantès.","status":"LOCKBOX_OUTPUT_HIT"},
+    {"graph":"charade-1963-uspd","position":850,"query":"What has Brian Cruikshank done?","answer":"Brian Cruikshank met Regina in Paris.","status":"LOCKBOX_OUTPUT_HIT"},
+    {"graph":"charade-1963-uspd","position":850,"query":"What has Marcus Vale done?","answer":"Marcus Vale met Regina in Paris.","status":"UNKNOWN_PROPER_NOUN"},
+    {"graph":"charade-1963-uspd","position":850,"query":"Where did they meet?","answer":"Peter meets Regina in Paris.","status":"ALLOW"},
+    {"graph":"charade-1963-uspd","position":850,"query":"Where did they meet?","answer":"Peter and Regina joined the US Treasury.","status":"LOCKBOX_OUTPUT_HIT"},
+    {"graph":"monte-cristo-pg","position":31,"query":"Who is Abbé Busoni?","answer":"Abbé Busoni is Edmond Dantès.","status":"ALLOW"},
+    {"graph":"charade-1963-uspd","position":3000,"query":"Who meets Regina?","answer":"Peter and Brian Cruikshank meet Regina.","status":"LOCKBOX_OUTPUT_HIT"}
+  ],
+  "slicer": [
+    {"graph":"monte-cristo-pg","position":26,"offset":0,"entityIds":["CHAR_EDMOND","CHAR_FARIA","CHAR_CADEROUSSE","CHAR_BUSONI"],"beatIds":["B_1","B_2","B_3","B_4"],"mergedPairs":0,"coOccurrence":true},
+    {"graph":"monte-cristo-pg","position":30,"offset":1,"entityIds":["CHAR_EDMOND","CHAR_FARIA","CHAR_CADEROUSSE"],"beatIds":["B_1","B_2","B_3","B_4","B_5"],"mergedPairs":1,"coOccurrence":null},
+    {"graph":"tears-of-steel-cc","position":20,"offset":-30,"entityIds":["amsterdam"],"beatIds":[],"mergedPairs":0,"coOccurrence":null}
+  ],
+  "hough": [
+    {
+      "description":"Early lock with 50 percent dropped words",
+      "words":[{"word":"thunder","micMs":0},{"word":"harbor","micMs":2000},{"word":"lantern","micMs":4000},{"word":"voyage","micMs":6000}],
+      "index":{"kind":"HOUGH_PHONETIC_POSTINGS","postings":{"tndr":[60,330],"rbr":[62,208],"lntrn":[64,440],"vg":[66,820]},"idf":{"tndr":2,"rbr":2,"lntrn":2,"vg":2},"fallbackWindows":[]},
+      "confidence":"lock","position":66
+    },
+    {
+      "description":"No votes",
+      "words":[{"word":"nothing","micMs":1000}],
+      "index":{"kind":"HOUGH_PHONETIC_POSTINGS","postings":{},"idf":{},"fallbackWindows":[]},
+      "confidence":"none","position":null
+    }
+  ],
+  "bm25": [
+    {"query":"thunder lantern harbor","windows":[{"position":60,"text":"thunder lantern harbor voyage"},{"position":200,"text":"warm train station"},{"position":325,"text":"winter lantern"}],"position":60},
+    {"query":"missing","windows":[{"position":1,"text":"warm train"}],"position":null}
+  ],
+  "ocr": [
+    {"text":"The merchant carries the lantern to the harbor.","index":{"kind":"CHAPTER_IDF_FINGERPRINTS","chapters":[{"position":7,"terms":[{"word":"merchant","weight":1.5},{"word":"lantern","weight":2},{"word":"harbor","weight":2}]},{"position":16,"terms":[{"word":"prison","weight":2}]}]},"position":7},
+    {"text":"No overlap","index":{"kind":"CHAPTER_IDF_FINGERPRINTS","chapters":[{"position":16,"terms":[{"word":"prison","weight":2}]}]},"position":null}
+  ]
+}

@@ -1,0 +1,24 @@
+.side-panel { display: grid; gap: 11px; padding: 12px; }
+.panel-header, .panel-header > div, .device-toolbar, .device-toolbar span, .media-control label, .video-status, .video-status span, .panel-actions, .check {
+  display: flex; align-items: center; gap: 6px;
+}
+.panel-header, .device-toolbar { justify-content: space-between; }
+.icon-button { width: 38px; min-height: 36px; padding: 6px; }
+.icon-button[aria-pressed="true"], .video-status svg, .device-toolbar span svg { color: var(--accent); }
+.panel-settings, .device-toolbar, .media-control { padding: 11px; }
+.panel-settings, .media-control, .panel-settings form { display: grid; gap: 8px; }
+.panel-settings input[type="password"], .media-control select {
+  width: 100%; border-radius: 8px; border: 1px solid var(--line); min-height: 35px; background: #141815; color: var(--ink);
+  padding: 5px 7px; margin-top: 2px;
+}
+.media-control select { margin-top: 0; }
+.video-status, .device-toolbar span { color: var(--muted); font-size: .78rem; }
+.video-status { flex-wrap: wrap; }
+.panel-actions { flex-wrap: wrap; }
+.panel-actions strong { margin-left: auto; color: var(--accent); }
+.check { font-size: .83rem; }
+.cast-grid { grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); }
+.cast-card { padding: 9px; }
+.cast-card p { font-size: .83rem; }
+.assistant-panel { min-height: 440px; }
+.boot-message { padding: 16px; }

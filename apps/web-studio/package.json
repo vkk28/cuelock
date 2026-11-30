@@ -1,0 +1,16 @@
+{
+  "name": "@cuelock/studio",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "vite", "build": "vite build", "typecheck": "tsc -p tsconfig.json", "test": "vitest run" },
+  "dependencies": {
+    "@cuelock/core": "workspace:*",
+    "@cuelock/hybrid-web": "workspace:*",
+    "@cuelock/ui": "workspace:*",
+    "firebase": "13.4.0",
+    "lucide-react": "^0.577.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": { "@types/react": "^19.2.0", "@types/react-dom": "^19.2.0", "vite": "8.4.0" }
+}

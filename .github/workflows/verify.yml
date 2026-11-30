@@ -1,0 +1,45 @@
+name: Verify CueLock
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint && pnpm typecheck && pnpm test
+      - run: pnpm coverage && pnpm build
+      - run: pnpm test:rules
+      - run: pnpm check:firewall && pnpm benchmark:cursor
+      - run: node eval/scripts/verify_source.mjs
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager "platforms;android-36" "build-tools;35.0.0"
+      - working-directory: apps/android
+        run: ./gradlew assembleDebug assembleRelease testDebugUnitTest
+      - run: python3 eval/scripts/check_apk.py apps/android/app/build/outputs/apk/release/app-release-unsigned.apk

@@ -1,0 +1,8 @@
+{
+  "name": "@cuelock/rules-tests",
+  "private": true,
+  "type": "module",
+  "scripts": { "typecheck": "tsc -p tsconfig.json", "test": "vitest run" },
+  "dependencies": { "@firebase/rules-unit-testing": "6.0.0", "firebase": "13.4.0" },
+  "devDependencies": { "vitest": "5.1.2" }
+}

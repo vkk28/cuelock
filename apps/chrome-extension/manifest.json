@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "CueLock",
+  "description": "A spoiler-safe side panel that follows your video position.",
+  "version": "2.5.0",
+  "minimum_chrome_version": "139",
+  "action": { "default_title": "Open CueLock" },
+  "permissions": ["sidePanel", "activeTab", "storage", "scripting"],
+  "host_permissions": ["https://*.googleapis.com/*"],
+  "background": { "service_worker": "background.js" },
+  "side_panel": { "default_path": "index.html" },
+  "content_security_policy": { "extension_pages": "script-src 'self'; object-src 'self';" }
+}

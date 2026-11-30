@@ -1,0 +1,119 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function owns(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidCursor(value) {
+      return value is number && value >= 0 && value <= 1000000;
+    }
+
+    function isGraphId(value) {
+      return value is string && value.matches('^[A-Za-z0-9_-]{1,100}$');
+    }
+
+    function isValidGraph(data, graphId) {
+      return data.keys().hasAll(['schemaVersion', 'id', 'title', 'kind', 'duration', 'entities', 'identityMerges', 'relationships', 'beats', 'futureLockbox', 'benignRealWorldNames'])
+        && data.keys().hasOnly(['schemaVersion', 'id', 'title', 'kind', 'duration', 'entities', 'identityMerges', 'relationships', 'beats', 'futureLockbox', 'benignRealWorldNames'])
+        && data.schemaVersion == '2.5.0' && data.id == graphId && isGraphId(graphId)
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 220
+        && data.kind in ['video', 'book', 'lecture'] && isValidCursor(data.duration)
+        && data.entities is list && data.entities.size() <= 120
+        && data.identityMerges is list && data.identityMerges.size() <= 120
+        && data.relationships is list && data.relationships.size() <= 400
+        && data.beats is list && data.beats.size() <= 600
+        && data.futureLockbox is list && data.futureLockbox.size() <= 400
+        && data.benignRealWorldNames is list && data.benignRealWorldNames.size() <= 80;
+    }
+
+    function isValidCursorIndex(data) {
+      return (data.kind == 'HOUGH_PHONETIC_POSTINGS'
+          && data.keys().hasOnly(['kind', 'postings', 'idf', 'fallbackWindows'])
+          && data.postings is map && data.postings.size() <= 3000
+          && data.idf is map && data.idf.size() <= 3000
+          && data.fallbackWindows is list && data.fallbackWindows.size() <= 3600)
+        || (data.kind == 'CHAPTER_IDF_FINGERPRINTS'
+          && data.keys().hasOnly(['kind', 'chapters'])
+          && data.chapters is list && data.chapters.size() <= 1200);
+    }
+
+    match /public_graphs/{graphId} {
+      allow read: if isSignedIn();
+      allow write: if false;
+
+      match /indices/{indexId} {
+        allow read: if isSignedIn();
+        allow write: if false;
+      }
+    }
+
+    match /users/{uid}/graphs/{graphId} {
+      allow read, delete: if owns(uid);
+      allow create, update: if owns(uid) && isValidGraph(request.resource.data, graphId);
+
+      match /indices/{indexId} {
+        allow read, delete: if owns(uid) && indexId == 'cursor_v1';
+        allow create, update: if owns(uid) && indexId == 'cursor_v1'
+          && existsAfter(/databases/$(database)/documents/users/$(uid)/graphs/$(graphId))
+          && isValidCursorIndex(request.resource.data);
+      }
+    }
+
+    match /users/{uid}/progress/{graphId} {
+      allow read, delete: if owns(uid);
+      allow create, update: if owns(uid) && isGraphId(graphId)
+        && request.resource.data.keys().hasOnly(['cursor', 'updatedAt'])
+        && isValidCursor(request.resource.data.cursor) && request.resource.data.updatedAt == request.time;
+    }
+
+    match /rooms/{roomId} {
+      function validRoom() {
+        let data = request.resource.data;
+        return roomId.matches('^[a-f0-9]{32}$')
+          && data.keys().hasOnly(['graphId', 'hostUid', 'members', 'updatedAt'])
+          && isGraphId(data.graphId) && data.hostUid is string && data.hostUid.size() > 0
+          && data.members is map && data.members.size() <= 20
+          && data.updatedAt == request.time;
+      }
+
+      function validMember(members, uid) {
+        return members[uid] is map
+          && members[uid].keys().hasOnly(['cursor', 'touchedAt'])
+          && isValidCursor(members[uid].cursor) && members[uid].touchedAt == request.time;
+      }
+
+      function validSelfUpdate() {
+        let uid = request.auth.uid;
+        let members = request.resource.data.members;
+        let diff = members.diff(resource.data.members);
+        return diff.affectedKeys().hasOnly([uid])
+          && (!(uid in members) || validMember(members, uid));
+      }
+
+      function validHostKick() {
+        let diff = request.resource.data.members.diff(resource.data.members);
+        return request.auth.uid == resource.data.hostUid
+          && diff.addedKeys().size() == 0 && diff.changedKeys().size() == 0
+          && !diff.removedKeys().hasAny([resource.data.hostUid])
+          && diff.removedKeys().size() > 0;
+      }
+
+      allow get: if isSignedIn();
+      allow list: if false;
+      allow create: if isSignedIn() && validRoom()
+        && request.resource.data.hostUid == request.auth.uid
+        && request.resource.data.members.keys().hasOnly([request.auth.uid])
+        && validMember(request.resource.data.members, request.auth.uid);
+      allow update: if isSignedIn() && validRoom()
+        && request.resource.data.graphId == resource.data.graphId
+        && request.resource.data.hostUid == resource.data.hostUid
+        && (validSelfUpdate() || validHostKick());
+      allow delete: if isSignedIn() && resource.data.hostUid == request.auth.uid;
+    }
+  }
+}

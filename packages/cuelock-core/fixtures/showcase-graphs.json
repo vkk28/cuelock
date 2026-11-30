@@ -1,0 +1,665 @@
+[
+  {
+    "schemaVersion": "2.5.0",
+    "relationships": [
+      {
+        "fromId": "thom",
+        "toId": "celia",
+        "label": "meet on the bridge",
+        "revealedAt": 32
+      },
+      {
+        "fromId": "thom",
+        "toId": "amsterdam",
+        "label": "seen in",
+        "revealedAt": 32
+      },
+      {
+        "fromId": "celia",
+        "toId": "amsterdam",
+        "label": "seen in",
+        "revealedAt": 32
+      },
+      {
+        "fromId": "thom",
+        "toId": "scientists",
+        "label": "helps reconstruct encounter",
+        "revealedAt": 344
+      }
+    ],
+    "identityMerges": [],
+    "futureLockbox": [
+      {
+        "revealedAt": 465,
+        "linkedEntityIds": [
+          "celia",
+          "thom"
+        ],
+        "exactAliases": [],
+        "roleDescriptors": [
+          "reconstructed memory"
+        ],
+        "stemmedKeywords": [
+          "simulation",
+          "reconstruct"
+        ]
+      }
+    ],
+    "benignRealWorldNames": [],
+    "id": "tears-of-steel-cc",
+    "title": "Tears of Steel",
+    "kind": "video",
+    "duration": 734,
+    "entities": [
+      {
+        "id": "thom",
+        "name": "Thom",
+        "introducedAt": 32,
+        "kind": "character",
+        "aliases": [],
+        "facts": [
+          {
+            "id": "F_1",
+            "text": "Thom wants to go to space and breaks up with Celia on a bridge.",
+            "revealedAt": 45
+          },
+          {
+            "id": "F_5",
+            "text": "An older Thom returns to help the team reconstruct the encounter on the bridge.",
+            "revealedAt": 344
+          }
+        ]
+      },
+      {
+        "id": "celia",
+        "name": "Celia",
+        "introducedAt": 32,
+        "kind": "character",
+        "aliases": [],
+        "facts": [
+          {
+            "id": "F_2",
+            "text": "Celia has built a mechanical arm.",
+            "revealedAt": 48
+          },
+          {
+            "id": "F_6",
+            "text": "Celia's younger self appears in a reconstructed memory.",
+            "revealedAt": 465
+          }
+        ]
+      },
+      {
+        "id": "scientists",
+        "name": "The team",
+        "introducedAt": 110,
+        "kind": "organization",
+        "aliases": [],
+        "facts": [
+          {
+            "id": "F_3",
+            "text": "A team gathers in a church and prepares a simulated encounter.",
+            "revealedAt": 137
+          }
+        ]
+      },
+      {
+        "id": "amsterdam",
+        "name": "Amsterdam",
+        "introducedAt": 0,
+        "kind": "place",
+        "aliases": [],
+        "facts": [
+          {
+            "id": "F_4",
+            "text": "The opening encounter takes place on an Amsterdam bridge.",
+            "revealedAt": 45
+          }
+        ]
+      }
+    ],
+    "beats": [
+      {
+        "beatId": "B_1",
+        "startAt": 32,
+        "summary": "Thom and Celia meet on a bridge in Amsterdam.",
+        "presentEntityIds": [
+          "thom",
+          "celia",
+          "amsterdam"
+        ],
+        "salience": 0.8
+      },
+      {
+        "beatId": "B_2",
+        "startAt": 48,
+        "summary": "Thom speaks about going to space. Celia shows her mechanical arm.",
+        "presentEntityIds": [
+          "thom",
+          "celia"
+        ],
+        "salience": 0.8
+      },
+      {
+        "beatId": "B_3",
+        "startAt": 110,
+        "summary": "Years later, a team works inside a church in a city under threat.",
+        "presentEntityIds": [
+          "scientists"
+        ],
+        "salience": 0.8
+      },
+      {
+        "beatId": "B_4",
+        "startAt": 344,
+        "summary": "An older Thom helps the team reconstruct his encounter with Celia.",
+        "presentEntityIds": [
+          "thom",
+          "scientists"
+        ],
+        "salience": 0.8
+      },
+      {
+        "beatId": "B_5",
+        "startAt": 465,
+        "summary": "The simulation returns to the conversation on the bridge.",
+        "presentEntityIds": [
+          "thom",
+          "celia"
+        ],
+        "salience": 0.8
+      }
+    ]
+  },
+  {
+    "schemaVersion": "2.5.0",
+    "relationships": [
+      {
+        "fromId": "CHAR_EDMOND",
+        "toId": "CHAR_FARIA",
+        "label": "learns from",
+        "revealedAt": 16
+      },
+      {
+        "fromId": "CHAR_BUSONI",
+        "toId": "CHAR_CADEROUSSE",
+        "label": "questions",
+        "revealedAt": 26
+      }
+    ],
+    "identityMerges": [
+      {
+        "fromId": "CHAR_BUSONI",
+        "toId": "CHAR_EDMOND",
+        "revealedAt": 31
+      }
+    ],
+    "futureLockbox": [
+      {
+        "revealedAt": 31,
+        "linkedEntityIds": [
+          "CHAR_BUSONI",
+          "CHAR_EDMOND"
+        ],
+        "exactAliases": [
+          "Abbé Busoni is Edmond Dantès"
+        ],
+        "roleDescriptors": [
+          "posing as a priest"
+        ],
+        "stemmedKeywords": [
+          "disguise"
+        ]
+      }
+    ],
+    "benignRealWorldNames": [],
+    "id": "monte-cristo-pg",
+    "title": "The Count of Monte Cristo",
+    "kind": "book",
+    "duration": 40,
+    "entities": [
+      {
+        "id": "CHAR_EDMOND",
+        "name": "Edmond Dantès",
+        "introducedAt": 1,
+        "kind": "character",
+        "aliases": [
+          {
+            "name": "Dantès",
+            "revealedAt": 1
+          },
+          {
+            "name": "Edmond",
+            "revealedAt": 1
+          }
+        ],
+        "facts": [
+          {
+            "id": "F_1",
+            "text": "Edmond Dantès returns to Marseille aboard the Pharaon.",
+            "revealedAt": 1
+          },
+          {
+            "id": "F_2",
+            "text": "Dantès is imprisoned in the Château d’If.",
+            "revealedAt": 8
+          },
+          {
+            "id": "F_3",
+            "text": "Abbé Faria tells Dantès about the treasure on Monte Cristo.",
+            "revealedAt": 18
+          }
+        ]
+      },
+      {
+        "id": "CHAR_FARIA",
+        "name": "Abbé Faria",
+        "introducedAt": 15,
+        "kind": "character",
+        "aliases": [],
+        "facts": [
+          {
+            "id": "F_4",
+            "text": "Faria is a prisoner who teaches Dantès.",
+            "revealedAt": 16
+          }
+        ]
+      },
+      {
+        "id": "CHAR_CADEROUSSE",
+        "name": "Caderousse",
+        "introducedAt": 3,
+        "kind": "character",
+        "aliases": [],
+        "facts": [
+          {
+            "id": "F_5",
+            "text": "Caderousse is a neighbor of the Dantès family.",
+            "revealedAt": 3
+          }
+        ]
+      },
+      {
+        "id": "CHAR_BUSONI",
+        "name": "Abbé Busoni",
+        "introducedAt": 26,
+        "kind": "character",
+        "aliases": [
+          {
+            "name": "Busoni",
+            "revealedAt": 26
+          }
+        ],
+        "facts": [
+          {
+            "id": "F_6",
+            "text": "Abbé Busoni visits Caderousse and asks what really happened to Edmond Dantès.",
+            "revealedAt": 26
+          }
+        ]
+      }
+    ],
+    "beats": [
+      {
+        "beatId": "B_1",
+        "startAt": 1,
+        "summary": "The Pharaon arrives in Marseille with Edmond Dantès.",
+        "presentEntityIds": [
+          "CHAR_EDMOND"
+        ],
+        "salience": 0.8
+      },
+      {
+        "beatId": "B_2",
+        "startAt": 8,
+        "summary": "Dantès is taken to the Château d’If.",
+        "presentEntityIds": [
+          "CHAR_EDMOND"
+        ],
+        "salience": 0.8
+      },
+      {
+        "beatId": "B_3",
+        "startAt": 18,
+        "summary": "Abbé Faria shares the secret of a buried treasure.",
+        "presentEntityIds": [
+          "CHAR_EDMOND",
+          "CHAR_FARIA"
+        ],
+        "salience": 0.8
+      },
+      {
+        "beatId": "B_4",
+        "startAt": 26,
+        "summary": "Abbé Busoni questions Caderousse about Edmond Dantès.",
+        "presentEntityIds": [
+          "CHAR_BUSONI",
+          "CHAR_EDMOND",
+          "CHAR_CADEROUSSE"
+        ],
+        "salience": 0.8
+      },
+      {
+        "beatId": "B_5",
+        "startAt": 31,
+        "summary": "The reader follows Dantès after his visit in disguise.",
+        "presentEntityIds": [
+          "CHAR_EDMOND",
+          "CHAR_CADEROUSSE"
+        ],
+        "salience": 0.8
+      }
+    ]
+  },
+  {
+    "schemaVersion": "2.5.0",
+    "relationships": [
+      {
+        "fromId": "regina",
+        "toId": "peter",
+        "label": "meets",
+        "revealedAt": 180
+      }
+    ],
+    "identityMerges": [
+      {
+        "fromId": "peter",
+        "toId": "brian",
+        "revealedAt": 6580
+      }
+    ],
+    "futureLockbox": [
+      {
+        "revealedAt": 6580,
+        "linkedEntityIds": [
+          "peter",
+          "brian"
+        ],
+        "exactAliases": [
+          "Brian Cruikshank"
+        ],
+        "roleDescriptors": [
+          "US Treasury",
+          "Treasury agent"
+        ],
+        "stemmedKeywords": [
+          "treasury"
+        ]
+      }
+    ],
+    "benignRealWorldNames": [],
+    "id": "charade-1963-uspd",
+    "title": "Charade",
+    "kind": "video",
+    "duration": 6780,
+    "entities": [
+      {
+        "id": "regina",
+        "name": "Regina Lampert",
+        "introducedAt": 90,
+        "kind": "character",
+        "aliases": [
+          {
+            "name": "Regina",
+            "revealedAt": 90
+          }
+        ],
+        "facts": [
+          {
+            "id": "F_1",
+            "text": "Regina Lampert meets Peter while on holiday.",
+            "revealedAt": 180
+          },
+          {
+            "id": "F_2",
+            "text": "Regina returns to Paris and learns Charles has died.",
+            "revealedAt": 480
+          }
+        ]
+      },
+      {
+        "id": "peter",
+        "name": "Peter Joshua",
+        "introducedAt": 155,
+        "kind": "character",
+        "aliases": [
+          {
+            "name": "Peter",
+            "revealedAt": 155
+          },
+          {
+            "name": "Alexander Dyle",
+            "revealedAt": 2300
+          },
+          {
+            "name": "Adam Canfield",
+            "revealedAt": 4780
+          }
+        ],
+        "facts": [
+          {
+            "id": "F_3",
+            "text": "Peter meets Regina and later offers to help her in Paris.",
+            "revealedAt": 850
+          }
+        ]
+      },
+      {
+        "id": "bartholomew",
+        "name": "Hamilton Bartholomew",
+        "introducedAt": 920,
+        "kind": "character",
+        "aliases": [],
+        "facts": [
+          {
+            "id": "F_4",
+            "text": "Bartholomew tells Regina that her husband and four other men were involved with missing money.",
+            "revealedAt": 1020
+          }
+        ]
+      },
+      {
+        "id": "brian",
+        "name": "Brian Cruikshank",
+        "introducedAt": 6500,
+        "kind": "character",
+        "aliases": [],
+        "facts": [
+          {
+            "id": "F_5",
+            "text": "Regina learns that the man she knew as Peter works for the US Treasury.",
+            "revealedAt": 6580
+          }
+        ]
+      }
+    ],
+    "beats": [
+      {
+        "beatId": "B_1",
+        "startAt": 155,
+        "summary": "Regina Lampert meets Peter Joshua at a ski resort.",
+        "presentEntityIds": [
+          "regina",
+          "peter"
+        ],
+        "salience": 0.8
+      },
+      {
+        "beatId": "B_2",
+        "startAt": 480,
+        "summary": "Regina returns to Paris and learns about her husband's death.",
+        "presentEntityIds": [
+          "regina"
+        ],
+        "salience": 0.8
+      },
+      {
+        "beatId": "B_3",
+        "startAt": 850,
+        "summary": "Peter and Regina meet again in Paris.",
+        "presentEntityIds": [
+          "regina",
+          "peter"
+        ],
+        "salience": 0.8
+      },
+      {
+        "beatId": "B_4",
+        "startAt": 1020,
+        "summary": "Hamilton Bartholomew tells Regina about missing wartime money.",
+        "presentEntityIds": [
+          "regina",
+          "bartholomew"
+        ],
+        "salience": 0.8
+      },
+      {
+        "beatId": "B_5",
+        "startAt": 6580,
+        "summary": "Regina discovers Peter's name and his connection to the US Treasury.",
+        "presentEntityIds": [
+          "regina",
+          "brian"
+        ],
+        "salience": 0.8
+      }
+    ]
+  },
+  {
+    "schemaVersion": "2.5.0",
+    "relationships": [
+      {
+        "fromId": "linear",
+        "toId": "peak",
+        "label": "solves",
+        "revealedAt": 420
+      },
+      {
+        "fromId": "divide",
+        "toId": "peak",
+        "label": "solves",
+        "revealedAt": 690
+      }
+    ],
+    "identityMerges": [],
+    "futureLockbox": [
+      {
+        "revealedAt": 690,
+        "linkedEntityIds": [
+          "divide"
+        ],
+        "exactAliases": [],
+        "roleDescriptors": [
+          "discard one half"
+        ],
+        "stemmedKeywords": [
+          "midpoint"
+        ]
+      }
+    ],
+    "benignRealWorldNames": [],
+    "id": "mit-ocw-lecture-cc",
+    "title": "MIT OCW · Peak Finding",
+    "kind": "lecture",
+    "duration": 3000,
+    "entities": [
+      {
+        "id": "peak",
+        "name": "Peak",
+        "introducedAt": 150,
+        "kind": "concept",
+        "aliases": [],
+        "facts": [
+          {
+            "id": "F_1",
+            "text": "A one-dimensional peak is at least as large as its neighbors.",
+            "revealedAt": 210
+          }
+        ]
+      },
+      {
+        "id": "linear",
+        "name": "Linear scan",
+        "introducedAt": 355,
+        "kind": "concept",
+        "aliases": [],
+        "facts": [
+          {
+            "id": "F_2",
+            "text": "Checking elements one by one gives a linear-time algorithm in the worst case.",
+            "revealedAt": 420
+          }
+        ]
+      },
+      {
+        "id": "divide",
+        "name": "Divide and conquer",
+        "introducedAt": 580,
+        "kind": "concept",
+        "aliases": [],
+        "facts": [
+          {
+            "id": "F_3",
+            "text": "By comparing the midpoint with its neighbors, we can discard one half of the search space.",
+            "revealedAt": 690
+          }
+        ]
+      },
+      {
+        "id": "matrix",
+        "name": "Two-dimensional peak",
+        "introducedAt": 1170,
+        "kind": "concept",
+        "aliases": [],
+        "facts": [
+          {
+            "id": "F_4",
+            "text": "A two-dimensional peak is at least as large as its up, down, left, and right neighbors.",
+            "revealedAt": 1300
+          }
+        ]
+      }
+    ],
+    "beats": [
+      {
+        "beatId": "B_1",
+        "startAt": 150,
+        "summary": "The lecture defines the peak-finding problem for a list.",
+        "presentEntityIds": [
+          "peak"
+        ],
+        "salience": 0.8
+      },
+      {
+        "beatId": "B_2",
+        "startAt": 420,
+        "summary": "A linear scan can test each list element.",
+        "presentEntityIds": [
+          "peak",
+          "linear"
+        ],
+        "salience": 0.8
+      },
+      {
+        "beatId": "B_3",
+        "startAt": 690,
+        "summary": "A midpoint comparison permits a recursive search on one side.",
+        "presentEntityIds": [
+          "peak",
+          "divide"
+        ],
+        "salience": 0.8
+      },
+      {
+        "beatId": "B_4",
+        "startAt": 1300,
+        "summary": "The problem is extended to a two-dimensional grid.",
+        "presentEntityIds": [
+          "peak",
+          "matrix"
+        ],
+        "salience": 0.8
+      }
+    ]
+  }
+]

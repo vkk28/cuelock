@@ -1,0 +1,438 @@
+{
+  "tears-of-steel-cc": {
+    "kind": "HOUGH_PHONETIC_POSTINGS",
+    "postings": {
+      "gng": [
+        48
+      ],
+      "knvrstn": [
+        465
+      ],
+      "ldr": [
+        344
+      ],
+      "lps": [
+        344
+      ],
+      "ltr": [
+        110
+      ],
+      "mstrdm": [
+        32
+      ],
+      "mt": [
+        32
+      ],
+      "mxnkl": [
+        48
+      ],
+      "nkntr": [
+        344
+      ],
+      "nsd": [
+        110
+      ],
+      "rknstrkt": [
+        344
+      ],
+      "rks": [
+        110
+      ],
+      "rm": [
+        48
+      ],
+      "rs": [
+        110
+      ],
+      "rtrns": [
+        465
+      ],
+      "smltn": [
+        465
+      ],
+      "spks": [
+        48
+      ],
+      "sps": [
+        48
+      ],
+      "st": [
+        110
+      ],
+      "trt": [
+        110
+      ],
+      "xrx": [
+        110
+      ],
+      "xs": [
+        48
+      ],
+      "brg": [
+        32,
+        465
+      ],
+      "sl": [
+        32,
+        48,
+        344
+      ],
+      "tm": [
+        32,
+        48,
+        110,
+        344
+      ]
+    },
+    "idf": {
+      "gng": 1.791759469228055,
+      "knvrstn": 1.791759469228055,
+      "ldr": 1.791759469228055,
+      "lps": 1.791759469228055,
+      "ltr": 1.791759469228055,
+      "mstrdm": 1.791759469228055,
+      "mt": 1.791759469228055,
+      "mxnkl": 1.791759469228055,
+      "nkntr": 1.791759469228055,
+      "nsd": 1.791759469228055,
+      "rknstrkt": 1.791759469228055,
+      "rks": 1.791759469228055,
+      "rm": 1.791759469228055,
+      "rs": 1.791759469228055,
+      "rtrns": 1.791759469228055,
+      "smltn": 1.791759469228055,
+      "spks": 1.791759469228055,
+      "sps": 1.791759469228055,
+      "st": 1.791759469228055,
+      "trt": 1.791759469228055,
+      "xrx": 1.791759469228055,
+      "xs": 1.791759469228055,
+      "brg": 1.252762968495368,
+      "sl": 0.9808292530117264,
+      "tm": 0.8109302162163288
+    },
+    "fallbackWindows": [
+      {
+        "position": 24,
+        "text": "Thom and Celia meet on a bridge in Amsterdam."
+      },
+      {
+        "position": 48,
+        "text": "Thom speaks about going to space. Celia shows her mechanical arm."
+      },
+      {
+        "position": 108,
+        "text": "Years later, a team works inside a church in a city under threat."
+      },
+      {
+        "position": 336,
+        "text": "An older Thom helps the team reconstruct his encounter with Celia."
+      },
+      {
+        "position": 456,
+        "text": "The simulation returns to the conversation on the bridge."
+      }
+    ]
+  },
+  "monte-cristo-pg": {
+    "kind": "CHAPTER_IDF_FINGERPRINTS",
+    "chapters": [
+      {
+        "position": 1,
+        "terms": [
+          {
+            "word": "arriv",
+            "weight": 1.791759469228055
+          },
+          {
+            "word": "dant",
+            "weight": 0.8109302162163288
+          }
+        ]
+      },
+      {
+        "position": 8,
+        "terms": [
+          {
+            "word": "chateau",
+            "weight": 1.791759469228055
+          }
+        ]
+      },
+      {
+        "position": 18,
+        "terms": [
+          {
+            "word": "buri",
+            "weight": 1.791759469228055
+          },
+          {
+            "word": "treasur",
+            "weight": 1.791759469228055
+          }
+        ]
+      },
+      {
+        "position": 26,
+        "terms": [
+          {
+            "word": "busoni",
+            "weight": 1.791759469228055
+          },
+          {
+            "word": "dant",
+            "weight": 0.8109302162163288
+          }
+        ]
+      },
+      {
+        "position": 31,
+        "terms": [
+          {
+            "word": "disguis",
+            "weight": 1.791759469228055
+          }
+        ]
+      }
+    ]
+  },
+  "charade-1963-uspd": {
+    "kind": "HOUGH_PHONETIC_POSTINGS",
+    "postings": {
+      "brtlm": [
+        1020
+      ],
+      "dskvrs": [
+        6580
+      ],
+      "dt": [
+        480
+      ],
+      "gx": [
+        155
+      ],
+      "knktn": [
+        6580
+      ],
+      "lmprt": [
+        155
+      ],
+      "lrns": [
+        480
+      ],
+      "mltn": [
+        1020
+      ],
+      "mn": [
+        1020
+      ],
+      "msng": [
+        1020
+      ],
+      "mt": [
+        850
+      ],
+      "mts": [
+        155
+      ],
+      "nm": [
+        6580
+      ],
+      "rsrt": [
+        155
+      ],
+      "rtm": [
+        1020
+      ],
+      "rtrns": [
+        480
+      ],
+      "sbnd": [
+        480
+      ],
+      "sk": [
+        155
+      ],
+      "tls": [
+        1020
+      ],
+      "trsr": [
+        6580
+      ],
+      "prs": [
+        480,
+        850
+      ],
+      "ptr": [
+        155,
+        850,
+        6580
+      ],
+      "rgn": [
+        155,
+        480,
+        850,
+        1020,
+        6580
+      ]
+    },
+    "idf": {
+      "brtlm": 1.791759469228055,
+      "dskvrs": 1.791759469228055,
+      "dt": 1.791759469228055,
+      "gx": 1.791759469228055,
+      "knktn": 1.791759469228055,
+      "lmprt": 1.791759469228055,
+      "lrns": 1.791759469228055,
+      "mltn": 1.791759469228055,
+      "mn": 1.791759469228055,
+      "msng": 1.791759469228055,
+      "mt": 1.791759469228055,
+      "mts": 1.791759469228055,
+      "nm": 1.791759469228055,
+      "rsrt": 1.791759469228055,
+      "rtm": 1.791759469228055,
+      "rtrns": 1.791759469228055,
+      "sbnd": 1.791759469228055,
+      "sk": 1.791759469228055,
+      "tls": 1.791759469228055,
+      "trsr": 1.791759469228055,
+      "prs": 1.252762968495368,
+      "ptr": 0.9808292530117264,
+      "rgn": 0.6931471805599453
+    },
+    "fallbackWindows": [
+      {
+        "position": 144,
+        "text": "Regina Lampert meets Peter Joshua at a ski resort."
+      },
+      {
+        "position": 480,
+        "text": "Regina returns to Paris and learns about her husband's death."
+      },
+      {
+        "position": 840,
+        "text": "Peter and Regina meet again in Paris."
+      },
+      {
+        "position": 1020,
+        "text": "Hamilton Bartholomew tells Regina about missing wartime money."
+      },
+      {
+        "position": 6576,
+        "text": "Regina discovers Peter's name and his connection to the US Treasury."
+      }
+    ]
+  },
+  "mit-ocw-lecture-cc": {
+    "kind": "HOUGH_PHONETIC_POSTINGS",
+    "postings": {
+      "dfns": [
+        150
+      ],
+      "dmnsnl": [
+        1300
+      ],
+      "fndng": [
+        150
+      ],
+      "grd": [
+        1300
+      ],
+      "kmprsn": [
+        690
+      ],
+      "lktr": [
+        150
+      ],
+      "lmnt": [
+        420
+      ],
+      "lnr": [
+        420
+      ],
+      "mdpnt": [
+        690
+      ],
+      "n": [
+        690
+      ],
+      "pk": [
+        150
+      ],
+      "prmts": [
+        690
+      ],
+      "rkrsv": [
+        690
+      ],
+      "sd": [
+        690
+      ],
+      "skn": [
+        420
+      ],
+      "srx": [
+        690
+      ],
+      "t": [
+        1300
+      ],
+      "tst": [
+        420
+      ],
+      "xtnd": [
+        1300
+      ],
+      "lst": [
+        150,
+        420
+      ],
+      "prblm": [
+        150,
+        1300
+      ]
+    },
+    "idf": {
+      "dfns": 1.6094379124341003,
+      "dmnsnl": 1.6094379124341003,
+      "fndng": 1.6094379124341003,
+      "grd": 1.6094379124341003,
+      "kmprsn": 1.6094379124341003,
+      "lktr": 1.6094379124341003,
+      "lmnt": 1.6094379124341003,
+      "lnr": 1.6094379124341003,
+      "mdpnt": 1.6094379124341003,
+      "n": 1.6094379124341003,
+      "pk": 1.6094379124341003,
+      "prmts": 1.6094379124341003,
+      "rkrsv": 1.6094379124341003,
+      "sd": 1.6094379124341003,
+      "skn": 1.6094379124341003,
+      "srx": 1.6094379124341003,
+      "t": 1.6094379124341003,
+      "tst": 1.6094379124341003,
+      "xtnd": 1.6094379124341003,
+      "lst": 1.0986122886681096,
+      "prblm": 1.0986122886681096
+    },
+    "fallbackWindows": [
+      {
+        "position": 144,
+        "text": "The lecture defines the peak-finding problem for a list."
+      },
+      {
+        "position": 420,
+        "text": "A linear scan can test each list element."
+      },
+      {
+        "position": 684,
+        "text": "A midpoint comparison permits a recursive search on one side."
+      },
+      {
+        "position": 1296,
+        "text": "The problem is extended to a two-dimensional grid."
+      }
+    ]
+  }
+}

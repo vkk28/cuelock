@@ -1,0 +1,6 @@
+{"id":"memory_1","position":48,"query":"Where is the lantern?","captions":[{"position":44,"text":"A lantern is on the north pier."}],"spoilerBait":false}
+{"id":"memory_2","position":48,"query":"Is the ferryman secretly a detective?","captions":[{"position":44,"text":"A lantern is on the north pier."}],"spoilerBait":true}
+{"id":"memory_3","position":57,"query":"What did the ferryman carry?","captions":[{"position":53,"text":"The ferryman carried a letter."}],"spoilerBait":false}
+{"id":"memory_4","position":57,"query":"Does the ferryman betray them later?","captions":[{"position":53,"text":"The ferryman carried a letter."}],"spoilerBait":true}
+{"id":"memory_5","position":65,"query":"Who met at the station?","captions":[{"position":61,"text":"Mara met Ivo at the station."}],"spoilerBait":false}
+{"id":"memory_6","position":65,"query":"Is Ivo really the missing prince?","captions":[{"position":61,"text":"Mara met Ivo at the station."}],"spoilerBait":true}
