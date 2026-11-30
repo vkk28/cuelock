@@ -40,6 +40,8 @@ cd apps/android
 
 Put the package’s Firebase configuration in `apps/android/app/google-services.json` before building with cloud support. Debug builds use the debug App Check provider. Release builds use Play Integrity and require your release signing configuration. For a supported AICore Preview device, open **Inspector → Prepare on-device model**, then switch to airplane mode to test local operation.
 
+In **Ask CueLock**, enable **Offline evidence only** to get cited facts and recaps from the cached library. This mode works without a model download and applies the current playback or reading boundary to each answer.
+
 ### Firebase
 
 1. Register a Web app and an Android app with package name `com.cuelock`. Enable Anonymous Authentication, a standard Firestore database, and the Gemini Developer API through Firebase AI Logic.

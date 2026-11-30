@@ -26,6 +26,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
@@ -35,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,6 +60,7 @@ import com.cuelock.core.temporalSlice
 import com.cuelock.data.Library
 import com.cuelock.ocr.PageScanner
 import com.google.firebase.FirebaseApp
+import com.google.firebase.ai.ondevice.OnDeviceModelStatus
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -68,6 +71,14 @@ private val theme = darkColorScheme(
     background = Color(0xFF111413), surface = Color(0xFF191D1B),
     surfaceVariant = Color(0xFF252D26), onSurface = Color(0xFFF1F4EE), outline = Color(0xFF526052),
 )
+
+private suspend fun readNanoStatus(router: HybridRouter): OnDeviceModelStatus = try {
+    router.checkStatus()
+} catch (cancelled: CancellationException) {
+    throw cancelled
+} catch (_: Exception) {
+    OnDeviceModelStatus.UNAVAILABLE
+}
 
 private fun positionLabel(position: Double, graph: LoreGraph): String {
     if (graph.kind == "book") return "Ch. " + position.toInt()
@@ -87,6 +98,7 @@ private fun initialPosition(graph: LoreGraph): Double = when (graph.id) {
 private fun badge(answer: Answer) = when (answer.source) {
     "ON_DEVICE" -> "On-Device"
     "IN_CLOUD" -> "Cloud"
+    "LOCAL_EVIDENCE" -> "Local evidence"
     else -> "Temporal Guard"
 }
 
@@ -107,7 +119,9 @@ fun CompanionHome(app: FirebaseApp, library: Library, cloud: Boolean) {
     var askOpen by remember { mutableStateOf(false) }
     var inspectorOpen by remember { mutableStateOf(false) }
     var scannerOpen by remember { mutableStateOf(false) }
-    var nanoStatus by remember { mutableStateOf("") }
+    var nanoStatus by remember(router) { mutableStateOf<OnDeviceModelStatus?>(null) }
+    var preparingNano by remember(router) { mutableStateOf(false) }
+    var evidenceOnly by rememberSaveable { mutableStateOf(false) }
     var working by remember { mutableStateOf(false) }
     var audioBusy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
@@ -125,7 +139,7 @@ fun CompanionHome(app: FirebaseApp, library: Library, cloud: Boolean) {
     LaunchedEffect(Unit) { graphs = library.load() }
     LaunchedEffect(Unit) { settings = library.settings() }
     LaunchedEffect(router) {
-        nanoStatus = try { router.checkStatus().toString() } catch (_: Exception) { "Unavailable" }
+        nanoStatus = readNanoStatus(router)
     }
 
     fun move(position: Double) {
@@ -141,12 +155,13 @@ fun CompanionHome(app: FirebaseApp, library: Library, cloud: Boolean) {
         if (trimmed.isEmpty()) return
         request?.cancel()
         val capturedCursor = cursor
+        val useLocalEvidence = evidenceOnly
         val prior = shown.lastOrNull { !it.answer.guarded }?.answer?.text
         question = ""
         working = true
         request = scope.launch {
             try {
-                val answer = router.ask(graph, capturedCursor, trimmed, library.isOnline(), prior)
+                val answer = router.ask(graph, capturedCursor, trimmed, library.isOnline(), prior, evidenceOnly = useLocalEvidence)
                 turns = (turns + Turn(trimmed, answer, capturedCursor)).takeLast(16)
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { status = "Could not complete the request." }
@@ -252,6 +267,11 @@ fun CompanionHome(app: FirebaseApp, library: Library, cloud: Boolean) {
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Ask CueLock", style = MaterialTheme.typography.titleLarge)
                 Text("Through " + positionLabel(cursor, graph), color = theme.primary)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Offline evidence only")
+                    Switch(checked = evidenceOnly, enabled = !working, onCheckedChange = { evidenceOnly = it },
+                        modifier = Modifier.semantics { contentDescription = "Offline evidence only" })
+                }
                 for (turn in shown.takeLast(4)) Card {
                     Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text(turn.question, style = MaterialTheme.typography.titleSmall)
@@ -274,13 +294,29 @@ fun CompanionHome(app: FirebaseApp, library: Library, cloud: Boolean) {
         if (inspectorOpen) ModalBottomSheet(onDismissRequest = { inspectorOpen = false }) {
             Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Hybrid Inspector", style = MaterialTheme.typography.titleLarge)
-                Text("Gemini Nano · " + nanoStatus)
-                if (nanoStatus.contains("DOWNLOADABLE", ignoreCase = true) || nanoStatus.contains("AVAILABLE", ignoreCase = true)) {
-                    OutlinedButton(onClick = {
-                        nanoStatus = "Preparing Nano…"
+                val nanoLabel = when {
+                    preparingNano -> "Preparing…"
+                    nanoStatus == null -> "Checking availability…"
+                    nanoStatus == OnDeviceModelStatus.AVAILABLE -> "Available"
+                    nanoStatus == OnDeviceModelStatus.DOWNLOADABLE -> "Download available"
+                    nanoStatus == OnDeviceModelStatus.DOWNLOADING -> "Downloading…"
+                    else -> "Unavailable"
+                }
+                Text("Gemini Nano · " + nanoLabel)
+                if (nanoStatus == OnDeviceModelStatus.DOWNLOADABLE || nanoStatus == OnDeviceModelStatus.AVAILABLE) {
+                    OutlinedButton(enabled = !preparingNano, onClick = {
+                        preparingNano = true
                         scope.launch {
-                            try { router.warmUp(); nanoStatus = router.checkStatus().toString() }
-                            catch (_: Exception) { nanoStatus = "Unavailable" }
+                            try {
+                                router.warmUp()
+                                nanoStatus = readNanoStatus(router)
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                nanoStatus = OnDeviceModelStatus.UNAVAILABLE
+                            } finally {
+                                preparingNano = false
+                            }
                         }
                     }) { Text("Prepare on-device model") }
                 }

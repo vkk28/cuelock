@@ -75,9 +75,19 @@ it("reports the active fallback and exposes only safe model diagnostics when com
   const source: MediaSource = { title: "Fixture", kind: "video", duration: 3, units: [{ position: 2, text: "Mara opens a ledger." }] };
   const onProgress = vi.fn();
   await expect(compileMedia({} as AI, defaultConfig, source, { id: "fixture", signal: new AbortController().signal, onProgress }))
-    .rejects.toThrow("Cloud compiler failed on chunk 1 of 1 (gemini-4-hydrogen: HTTP 404; gemini-3.8-flash: invalid graph response).");
+    .rejects.toThrow("Cloud compiler failed on chunk 1 of 1 (gemini-4-hydrogen: HTTP 404; gemini-3.8-flash: invalid graph response (malformed JSON)).");
   expect(onProgress.mock.calls.map(([progress]) => progress.activeModel)).toEqual([undefined, defaultConfig.compilerModel, defaultConfig.compilerFallbackModel]);
   expect(generateContent).toHaveBeenCalledTimes(2);
+});
+
+it("reports the invalid schema field without including the rejected value", async () => {
+  const payload = { entities: [{ id: "private rejected name", name: "Mara", introducedAt: 2, kind: "character", aliases: [], facts: [] }],
+    beats: [], identityMerges: [], futureLockbox: [], relationships: [] };
+  generateContent.mockResolvedValueOnce({ response: { text: () => JSON.stringify(payload) } });
+  const source: MediaSource = { title: "Fixture", kind: "video", duration: 3, units: [{ position: 2, text: "Mara opens a ledger." }] };
+  await expect(compileMedia({} as AI, { ...defaultConfig, compilerFallbackModel: defaultConfig.compilerModel }, source,
+    { id: "fixture", signal: new AbortController().signal }))
+    .rejects.toThrow("Cloud compiler failed on chunk 1 of 1 (gemini-4-hydrogen: invalid graph response (entities.0.id)).");
 });
 
 it("cancels promptly while the SDK is waiting to start its request", async () => {

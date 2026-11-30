@@ -4,10 +4,7 @@ import com.cuelock.core.GateStatus
 import com.cuelock.core.GraphJson
 import com.cuelock.core.LoreGraph
 import com.cuelock.core.PackedContext
-import com.cuelock.core.QueryClassification
-import com.cuelock.core.TemporalSlice
 import com.cuelock.core.classifyLayer0
-import com.cuelock.core.contentTokens
 import com.cuelock.core.packContext
 import com.cuelock.core.quote
 import com.cuelock.core.selectLockbox
@@ -209,12 +206,14 @@ class HybridRouter(app: FirebaseApp, private val settings: HybridSettings, priva
         } finally { if (frame !== image) frame.recycle() }
     }
 
-    suspend fun ask(graph: LoreGraph, position: Double, question: String, online: Boolean, prior: String? = null): Answer {
+    suspend fun ask(graph: LoreGraph, position: Double, question: String, online: Boolean, prior: String? = null, evidenceOnly: Boolean = false): Answer {
         val started = System.nanoTime()
         val slice = temporalSlice(graph, position)
         val score = classifyLayer0(question, slice, settings.threshold)
-        val allowCloud = online && cloudAllowed
+        val allowCloud = online && cloudAllowed && !evidenceOnly
         if (question.isBlank() || (score.speculative && !allowCloud)) return refuse()
+        fun localAnswer() = answerFromLocalEvidence(slice, score, question, graph.futureLockbox) ?: refuse()
+        if (evidenceOnly) return localAnswer()
 
         return queue.withLock {
             val active = graph.futureLockbox.filter { it.revealedAt > slice.cursor }
@@ -233,7 +232,7 @@ class HybridRouter(app: FirebaseApp, private val settings: HybridSettings, priva
             if (answer == null && cloud != null) {
                 answer = withTimeoutOrNull(20_000) { attempt { generate(cloud, packed, useFull, false) } }
             }
-            val initial = answer ?: return@withLock extractive(slice, score, question, graph)
+            val initial = answer ?: return@withLock localAnswer()
             val recovered = if (!score.speculative && refused(initial.text) && initial.source == InferenceSource.ON_DEVICE &&
                 cloud != null && (score.score.overlap >= settings.threshold || score.isRecapIntent)) {
                 withTimeoutOrNull(15_000) { attempt { generate(cloud, packed, false, false) } } ?: return@withLock refuse()
@@ -261,20 +260,6 @@ class HybridRouter(app: FirebaseApp, private val settings: HybridSettings, priva
             Answer(recovered.text, source, recovered.model, recovered.citations, recovered.firstTokenMs, elapsed(started),
                 recovered.promptTokens ?: packed.tokens)
         }
-    }
-
-    private fun extractive(slice: TemporalSlice, score: QueryClassification, question: String, graph: LoreGraph): Answer {
-        if (score.speculative) return refuse()
-        val terms = contentTokens(question).toSet()
-        val fact = slice.entities.filter { it.id in score.score.activeIds }.flatMap { it.facts }
-            .map { it to contentTokens(it.text).count { word -> word in terms } }.maxByOrNull { it.second }
-        val evidence = when {
-            fact != null && (fact.second > 1 || question.startsWith("who is ", ignoreCase = true)) -> fact.first.text to fact.first.id
-            score.isRecapIntent -> slice.beats.lastOrNull()?.let { it.summary to it.beatId }
-            else -> null
-        } ?: return refuse()
-        return if (verifyOutput(evidence.first, slice, graph.futureLockbox).status == GateStatus.ALLOW)
-            Answer(evidence.first, citations = listOf(evidence.second)) else refuse()
     }
 
     override fun close() { language.close() }
