@@ -4,11 +4,11 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -26,6 +26,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
@@ -68,8 +69,9 @@ import kotlinx.coroutines.launch
 
 private val theme = darkColorScheme(
     primary = Color(0xFFC9F36B), onPrimary = Color(0xFF182209),
-    background = Color(0xFF111413), surface = Color(0xFF191D1B),
-    surfaceVariant = Color(0xFF252D26), onSurface = Color(0xFFF1F4EE), outline = Color(0xFF526052),
+    background = Color(0xFF111413), onBackground = Color(0xFFF1F4EE),
+    surface = Color(0xFF191D1B), onSurface = Color(0xFFF1F4EE),
+    surfaceVariant = Color(0xFF252D26), onSurfaceVariant = Color(0xFFDCE3D8), outline = Color(0xFF526052),
 )
 
 private suspend fun readNanoStatus(router: HybridRouter): OnDeviceModelStatus = try {
@@ -199,8 +201,9 @@ fun CompanionHome(app: FirebaseApp, library: Library, cloud: Boolean) {
     }
 
     MaterialTheme(colorScheme = theme) {
+        Surface(modifier = Modifier.fillMaxSize(), color = theme.background, contentColor = theme.onBackground) {
         Column(
-            modifier = Modifier.background(theme.background).windowInsetsPadding(WindowInsets.safeDrawing)
+            modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
                 .verticalScroll(rememberScrollState()).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -261,6 +264,7 @@ fun CompanionHome(app: FirebaseApp, library: Library, cloud: Boolean) {
             }
             Button(onClick = { askOpen = true }, modifier = Modifier.fillMaxWidth()) { Text("Ask CueLock") }
             if (!cloud) Text("Local library", style = MaterialTheme.typography.labelMedium)
+        }
         }
 
         if (askOpen) ModalBottomSheet(onDismissRequest = { askOpen = false }) {
