@@ -3,22 +3,39 @@
   display: flex; align-items: center; gap: 6px;
 }
 .panel-header, .device-toolbar { justify-content: space-between; }
-.icon-button { width: 38px; min-height: 36px; padding: 6px; }
+.icon-button { width: 36px; min-height: 36px; padding: 6px; }
 .icon-button[aria-pressed="true"], .video-status svg, .device-toolbar span svg { color: var(--accent); }
 .panel-settings, .device-toolbar, .media-control { padding: 11px; }
 .panel-settings, .media-control, .panel-settings form { display: grid; gap: 8px; }
 .panel-settings input[type="password"], .media-control select {
   width: 100%; border-radius: 8px; border: 1px solid var(--line); min-height: 35px; background: #141815; color: var(--ink);
-  padding: 5px 7px; margin-top: 2px;
+  padding: 5px 8px; margin-top: 2px;
 }
-.media-control select { margin-top: 0; }
+.media-control select {
+  margin-top: 0;
+  appearance: none;
+  padding-right: 32px;
+  cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23a4ada5' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+}
+.auto-badge {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 8px;
+  background: #23301d; border: 1px solid #48623a; color: #dff5c1; font-size: .75rem;
+}
+.auto-badge svg { color: var(--accent); flex-shrink: 0; }
+.caption-pill {
+  padding: 2px 6px; border-radius: 999px; background: #26351e; border: 1px solid #455c37; color: #d8f2ae; font-size: .7rem;
+}
 .video-status, .device-toolbar span { color: var(--muted); font-size: .78rem; }
 .video-status { flex-wrap: wrap; }
 .panel-actions { flex-wrap: wrap; }
-.panel-actions strong { margin-left: auto; color: var(--accent); }
+.panel-actions strong { margin-left: auto; color: var(--accent); font-family: "IBM Plex Mono", monospace; }
 .check { font-size: .83rem; }
-.cast-grid { grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); }
+.check input { accent-color: var(--accent); }
+.cast-grid { grid-template-columns: repeat(auto-fit, minmax(122px, 1fr)); }
 .cast-card { padding: 9px; }
-.cast-card p { font-size: .83rem; }
+.cast-card p { font-size: .82rem; }
 .assistant-panel { min-height: 440px; }
 .boot-message { padding: 16px; }

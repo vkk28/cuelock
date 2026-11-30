@@ -9,4 +9,5 @@ export * from "./lockbox/lockboxUtils";
 export * from "./packer/contextPacker";
 export * from "./cursor/phoneticHough";
 export * from "./cursor/bookOcr";
+export * from "./cursor/smartCursor";
 export * from "./showcase";

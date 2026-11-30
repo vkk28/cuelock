@@ -1,14 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { showcaseGraphs } from "@cuelock/core";
-import { estimateOffset, newCaptions, panelMode } from "../src/sidepanel/session";
+import { estimateOffset, newCaptions, panelMode, resolveTabMatch } from "../src/sidepanel/session";
 import type { VideoSnapshot } from "../src/messages";
 
-describe("Side panel privacy and video alignment", () => {
-  it("forces local generation for unregistered App Check, offline, and protected video with privacy enabled", () => {
+describe("Side panel privacy, video alignment, and tab auto-detection", () => {
+  it("forces local generation for unregistered App Check, offline, protected video, and manual device-only override", () => {
     expect(panelMode(false, true, false, false)).toEqual({ deviceOnly: true, cloudAllowed: false });
     expect(panelMode(true, false, false, false).cloudAllowed).toBe(false);
     expect(panelMode(true, true, true, true).cloudAllowed).toBe(false);
     expect(panelMode(true, true, true, false).cloudAllowed).toBe(true);
+    expect(panelMode(true, true, false, false, true)).toEqual({ deviceOnly: true, cloudAllowed: false });
   });
 
   it("finds the watched offset and avoids retaining duplicate or old caption cues", () => {
@@ -22,5 +23,35 @@ describe("Side panel privacy and video alignment", () => {
     expect(estimateOffset(snapshot, graph)).toBe(30);
     expect(newCaptions(snapshot.captions, seen)).toHaveLength(1);
     expect(newCaptions(snapshot.captions, seen)).toHaveLength(0);
+  });
+
+  it("auto-matches compiled videos and web books with chapters, and switches uncompiled videos to Rolling Memory", () => {
+    const videoMatch = resolveTabMatch({
+      mode: "video", position: 95, duration: 734, paused: false, protectedFrame: false, captions: [],
+      mediaKey: "yt|tos", pageTitle: "Tears of Steel - Blender Open Movie - YouTube", pageUrl: "https://youtube.com/watch?v=1",
+    }, showcaseGraphs, false);
+    expect(videoMatch.graphId).toBe("tears-of-steel-cc");
+    expect(videoMatch.autoMatched).toBe(true);
+
+    const bookMatch = resolveTabMatch({
+      mode: "reading", position: 26, duration: 0, paused: true, protectedFrame: false, captions: [],
+      mediaKey: "read|pg", pageTitle: "The Count of Monte Cristo | Project Gutenberg", pageUrl: "https://www.gutenberg.org/ebooks/1184",
+      visibleChapter: 26,
+    }, showcaseGraphs, false);
+    expect(bookMatch.graphId).toBe("monte-cristo-pg");
+    expect(bookMatch.detectedChapter).toBe(26);
+
+    const unknownVideo = resolveTabMatch({
+      mode: "video", position: 120, duration: 1800, paused: false, protectedFrame: false, captions: [],
+      mediaKey: "yt|other", pageTitle: "Unrelated Documentary Episode 1 - YouTube",
+    }, showcaseGraphs, false);
+    expect(unknownVideo.graphId).toBe("captions");
+    expect(unknownVideo.autoMatched).toBe(true);
+
+    const overridden = resolveTabMatch({
+      mode: "video", position: 120, duration: 1800, paused: false, protectedFrame: false, captions: [],
+      mediaKey: "yt|other", pageTitle: "Tears of Steel - YouTube",
+    }, showcaseGraphs, true);
+    expect(overridden.autoMatched).toBe(false);
   });
 });

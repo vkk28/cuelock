@@ -1,10 +1,27 @@
 {
   "manifest_version": 3,
   "name": "CueLock",
-  "description": "A spoiler-safe side panel that follows your video position.",
+  "description": "Spoiler-safe AI companion that follows your video timestamp, live captions, or web book chapter.",
   "version": "2.5.0",
   "minimum_chrome_version": "139",
-  "action": { "default_title": "Open CueLock" },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_title": "Open CueLock (Alt+Shift+C)",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "48": "icons/icon-48.png"
+    }
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": { "default": "Alt+Shift+C", "mac": "Alt+Shift+C" },
+      "description": "Open CueLock side panel"
+    }
+  },
   "permissions": ["sidePanel", "activeTab", "storage", "scripting"],
   "host_permissions": ["https://*.googleapis.com/*"],
   "background": { "service_worker": "background.js" },

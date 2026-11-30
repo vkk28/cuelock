@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   alignCaption, buildChapterIndex, buildHoughIndex, citationTag, classifyLayer0, consonantSkeleton,
-  detectLanguageFast, estimateTokens, matchBm25, matchChapter, packContext, scorePredicate,
+  detectChapterHeading, detectLanguageFast, estimateTokens, matchBm25, matchChapter, matchMediaTitle,
+  packContext, pageToChapter, parseRoman, parseTimestamp, scorePredicate,
   selectTopKLockbox, showcaseGraphs, subtractPreCursorUnigrams, temporalSlice, utf8ByteLength,
   validateGraph, validateIndex, verifyOutput, voteHough,
 } from "../src";
@@ -167,4 +168,37 @@ it("recognizes temporal prefixes without turning open questions into polarity pr
   expect(classifyLayer0("So far, who did Peter meet?", slice).speculativeForm).toBe(false);
   expect(classifyLayer0("Through this point, is Peter from a secret branch?", slice).speculativeForm).toBe(true);
   expect(classifyLayer0("What do we know so far?", slice).isRecapIntent).toBe(true);
+});
+
+it("parses timestamps, converts book page numbers, detects chapter headings, and matches media titles", () => {
+  expect(parseTimestamp("")).toBeUndefined();
+  expect(parseTimestamp("90")).toBe(90);
+  expect(parseTimestamp("1:30")).toBe(90);
+  expect(parseTimestamp("1:65")).toBeUndefined();
+  expect(parseTimestamp("1:14:32")).toBe(4472);
+  expect(parseTimestamp("1:70:00")).toBeUndefined();
+  expect(parseTimestamp("1h 2m 5s")).toBe(3725);
+  expect(parseTimestamp("14m")).toBe(840);
+  expect(parseTimestamp("bad")).toBeUndefined();
+
+  expect(pageToChapter(Number.NaN, 400, 40)).toBeUndefined();
+  expect(pageToChapter(0, 400, 40)).toBeUndefined();
+  expect(pageToChapter(255, 400, 40)).toBe(26);
+  expect(pageToChapter(500, 400, 40)).toBe(40);
+
+  expect(parseRoman("")).toBeUndefined();
+  expect(parseRoman("XXVI")).toBe(26);
+  expect(parseRoman("iv")).toBe(4);
+  expect(parseRoman("CCCC")).toBeUndefined();
+  expect(detectChapterHeading("Chapter 12 ... Chapter XXVI", 40)).toBe(26);
+  expect(detectChapterHeading("Ch. 99", 40)).toBeUndefined();
+  expect(detectChapterHeading("No heading here")).toBeUndefined();
+
+  expect(matchMediaTitle("Tears of Steel (4K) - YouTube", showcaseGraphs)?.id).toBe("tears-of-steel-cc");
+  expect(matchMediaTitle("Lecture 1: Peak Finding | MIT OpenCourseWare", showcaseGraphs)?.id).toBe("mit-ocw-lecture-cc");
+  expect(matchMediaTitle("Charade (1963) - Internet Archive", showcaseGraphs)?.id).toBe("charade-1963-uspd");
+  expect(matchMediaTitle("Reading book", showcaseGraphs, "https://www.gutenberg.org/ebooks/monte-cristo")?.id).toBe("monte-cristo-pg");
+  expect(matchMediaTitle("Random cooking vlog - YouTube", showcaseGraphs)).toBeUndefined();
+  expect(matchMediaTitle("", showcaseGraphs)).toBeUndefined();
+  expect(matchMediaTitle("Anything", [{ id: "empty", title: "the" }])).toBeUndefined();
 });

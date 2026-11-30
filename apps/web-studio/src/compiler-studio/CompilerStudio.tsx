@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { CloudUpload, FileText, LockKeyhole } from "lucide-react";
+import { ChevronRight, CloudUpload, FileText, Layers3, LockKeyhole, Sparkles } from "lucide-react";
 import { utf8ByteLength, MAX_GRAPH_BYTES } from "@cuelock/core";
 import type { LoreGraphV25 } from "@cuelock/core";
 import type { CueLockConfig } from "@cuelock/hybrid-web";
@@ -7,7 +7,28 @@ import type { CompileProgress, createCompileJob } from "@cuelock/hybrid-web/comp
 import { ai, cloudEnabled, database } from "../firebase/init";
 import { savePrivateGraph } from "../firebase/catalog";
 
-export function CompilerStudio({ uid, config, saved }: { uid?: string; config: CueLockConfig; saved: (graph: LoreGraphV25, message: string) => void }) {
+const sampleSceneVtt = `WEBVTT
+
+00:00:02.000 --> 00:00:06.000
+Mara opened the tide ledger by the north pier.
+
+00:00:10.000 --> 00:00:14.000
+Ivo pointed to the line marking the arrival of a fishing boat.
+
+00:00:22.000 --> 00:00:28.000
+Mara learned that the lighthouse keeper had sent the boat away.
+`;
+
+function formatSize(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KiB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
+}
+
+export function CompilerStudio({ uid, config, privateGraphs, onOpenGraph, saved }: {
+  uid?: string; config: CueLockConfig; privateGraphs: LoreGraphV25[];
+  onOpenGraph: (graph: LoreGraphV25) => void; saved: (graph: LoreGraphV25, message: string) => void;
+}) {
   const [file, setFile] = useState<File>();
   const [title, setTitle] = useState("");
   const [lecture, setLecture] = useState(false);
@@ -18,12 +39,23 @@ export function CompilerStudio({ uid, config, saved }: { uid?: string; config: C
   const [saving, setSaving] = useState(false);
   const abort = useRef<AbortController | undefined>(undefined);
   const job = useRef<ReturnType<typeof createCompileJob> | undefined>(undefined);
+  const inputRef = useRef<HTMLInputElement>(null);
   useEffect(() => () => abort.current?.abort(), []);
 
   function resetJob() {
     job.current = undefined;
     setProgress(undefined);
     setStatus("");
+  }
+
+  function loadSample() {
+    if (busy) return;
+    resetJob();
+    const sample = new File([sampleSceneVtt], "north-pier-sample.vtt", { type: "text/vtt" });
+    setFile(sample);
+    setTitle("The North Pier (Sample)");
+    setLecture(false);
+    setStatus("Sample subtitles loaded. Click Compile graph to build a private Lore Graph.");
   }
 
   async function compile() {
@@ -69,36 +101,85 @@ export function CompilerStudio({ uid, config, saved }: { uid?: string; config: C
       setStatus(controller.signal.aborted ? "Compilation paused." : error instanceof Error ? error.message : "Compilation failed.");
     } finally { setBusy(false); setSaving(false); }
   }
-  return <section className="panel compiler">
-    <div className="section-heading"><CloudUpload size={22}/><h1>Compiler Studio</h1></div>
-    <p className="muted">Build a private lore graph from a subtitle file or ebook.</p>
-    <form onSubmit={(event) => { event.preventDefault(); void compile(); }}>
-      <label className="upload-drop" onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
-        event.preventDefault();
-        if (!busy && event.dataTransfer.files[0]) { resetJob(); setFile(event.dataTransfer.files[0]); }
-      }}>
-        <FileText size={34}/><strong>{file?.name ?? "Drop your source file here"}</strong>
-        <span>EPUB, PDF, VTT, or SRT · up to 40 MiB</span>
-        <input type="file" aria-label="Choose media source" accept=".epub,.pdf,.vtt,.srt" disabled={busy} onChange={(event) => { resetJob(); setFile(event.target.files?.[0]); }}/>
-      </label>
-      <label className="field-label">Title <input placeholder="Use the file name" value={title} maxLength={220} disabled={busy} onChange={(event) => { resetJob(); setTitle(event.target.value); }}/></label>
-      <label className="field-label">Thinking level <select value={thinkingOverride ?? ""} disabled={busy} onChange={(event) => {
-        resetJob();
-        const value = event.target.value;
-        setThinkingOverride(value === "LOW" || value === "MEDIUM" ? value : undefined);
-      }}>
-        <option value="">Project default ({config.compilerThinkingLevel})</option>
-        <option value="LOW">Low</option>
-        <option value="MEDIUM">Medium</option>
-      </select></label>
-      <label className="check"><input type="checkbox" checked={lecture} disabled={busy} onChange={(event) => { resetJob(); setLecture(event.target.checked); }}/> Treat subtitles as a lecture</label>
-      <p className="muted lock-note"><LockKeyhole size={16}/> The source is sent to Firebase AI Logic for compilation. Only you can access your saved graph.</p>
-      <div className="room-actions"><button className="primary" type="submit" disabled={!file || busy || !uid || !cloudEnabled}>
-        {!busy && job.current ? (progress?.completed ? "Resume compilation" : "Retry compilation") : "Compile graph"}</button>
-        {busy && !saving && <button className="quiet" type="button" onClick={() => abort.current?.abort()}>Pause</button>}</div>
-      {!cloudEnabled && <p className="muted">Compiler Studio requires a configured Firebase project and App Check.</p>}
-      {progress && <progress aria-label="Compilation progress" value={progress.completed} max={progress.total || 1}/>}
-      {status && <p role="status">{status}</p>}
-    </form>
-  </section>;
+
+  return <div className="tool-columns">
+    <section className="panel compiler">
+      <div className="section-heading"><div className="section-icon"><CloudUpload size={18}/></div>
+        <div><h2>Import a subtitle file or ebook</h2><span className="muted">Build a private, spoiler-bounded Lore Graph and cursor index.</span></div>
+      </div>
+      <form onSubmit={(event) => { event.preventDefault(); void compile(); }}>
+        <div className={"upload-drop" + (file ? " has-file" : "")}
+          onDragOver={(event) => event.preventDefault()}
+          onDrop={(event) => {
+            event.preventDefault();
+            if (!busy && event.dataTransfer.files[0]) { resetJob(); setFile(event.dataTransfer.files[0]); }
+          }}>
+          <FileText size={32}/>
+          <strong>{file ? file.name : "Drop your EPUB, PDF, VTT, or SRT file here"}</strong>
+          <span>{file ? `${formatSize(file.size)} · Ready to compile` : "Parsed locally in your browser · up to 40 MiB"}</span>
+          <input ref={inputRef} id="compiler-source-file" name="sourceFile" className="sr-only" type="file"
+            aria-label="Choose media source" accept=".epub,.pdf,.vtt,.srt" disabled={busy}
+            onChange={(event) => { resetJob(); setFile(event.target.files?.[0]); }}/>
+          <div className="upload-actions">
+            <button type="button" className="quiet" disabled={busy} onClick={() => inputRef.current?.click()}>
+              {file ? "Change file" : "Browse files"}
+            </button>
+            <button type="button" className="quiet" disabled={busy} onClick={loadSample}>
+              <Sparkles size={14}/> Try sample scene (.vtt)
+            </button>
+          </div>
+        </div>
+        <label className="field-label" htmlFor="compiler-title">Title
+          <input id="compiler-title" name="title" placeholder="Use the file name" value={title} maxLength={220} disabled={busy}
+            onChange={(event) => { resetJob(); setTitle(event.target.value); }}/>
+        </label>
+        <label className="field-label" htmlFor="compiler-thinking">Thinking level
+          <select id="compiler-thinking" name="thinkingLevel" value={thinkingOverride ?? ""} disabled={busy} onChange={(event) => {
+            resetJob();
+            const value = event.target.value;
+            setThinkingOverride(value === "LOW" || value === "MEDIUM" ? value : undefined);
+          }}>
+            <option value="">Project default ({config.compilerThinkingLevel})</option>
+            <option value="LOW">Low (faster)</option>
+            <option value="MEDIUM">Medium (deeper lore extraction)</option>
+          </select>
+        </label>
+        <label className="check" htmlFor="compiler-lecture">
+          <input id="compiler-lecture" name="isLecture" type="checkbox" checked={lecture} disabled={busy}
+            onChange={(event) => { resetJob(); setLecture(event.target.checked); }}/>
+          <span>Treat subtitles as an educational lecture</span>
+        </label>
+        <p className="muted lock-note"><LockKeyhole size={15}/> <span>Source chunks compile via Firebase AI Logic (<code>ONLY_IN_CLOUD</code>). Your saved graph is readable only by your anonymous session.</span></p>
+        <div className="room-actions">
+          <button className="primary" type="submit" disabled={!file || busy || !uid || !cloudEnabled}>
+            {!busy && job.current ? (progress?.completed ? "Resume compilation" : "Retry compilation") : "Compile graph"}
+          </button>
+          {busy && !saving && <button className="quiet" type="button" onClick={() => abort.current?.abort()}>Pause</button>}
+        </div>
+        {!cloudEnabled && <p className="muted">Compiler Studio requires a configured Firebase project and App Check.</p>}
+        {progress && <progress aria-label="Compilation progress" value={progress.completed} max={progress.total || 1}/>}
+        {status && <p className="compiler-status" role="status">{status}</p>}
+      </form>
+    </section>
+
+    <aside className="tool-aside">
+      <section className="panel info-card">
+        <div className="section-heading"><div className="section-icon"><Layers3 size={18}/></div><h2>How compile-once works</h2></div>
+        <ul className="feature-list">
+          <li><strong>Local parsing:</strong> EPUB (<code>JSZip</code>), PDF (<code>pdfjs-dist</code>), VTT, and SRT files are parsed directly in Chrome with zero backend servers.</li>
+          <li><strong>Chunked map-reduce:</strong> Overlapping chunks compile sequentially via Gemini (<code>ONLY_IN_CLOUD</code>) with automatic entity reconciliation and 3-tier fallback.</li>
+          <li><strong>Compact & offline-ready:</strong> Output fits inside a single ≤ 64 KiB Lore Graph plus a sharded <code>cursor_v1</code> index so on-device Nano answers locally forever after.</li>
+        </ul>
+      </section>
+      {privateGraphs.length > 0 && <section className="panel info-card">
+        <div className="section-heading"><div className="section-icon"><FileText size={18}/></div><h2>Your private graphs</h2></div>
+        <div className="private-list">
+          {privateGraphs.map((item) => <button key={item.id} type="button" className="private-item" onClick={() => onOpenGraph(item)}>
+            <span><strong>{item.title}</strong><small className="muted">{item.entities.length} entities · {item.beats.length} beats</small></span>
+            <ChevronRight size={15}/>
+          </button>)}
+        </div>
+      </section>}
+    </aside>
+  </div>;
 }
