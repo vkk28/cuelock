@@ -1,4 +1,4 @@
-import { Copy, DoorOpen, ShieldCheck, Users } from "lucide-react";
+import { Check, Copy, DoorOpen, ShieldCheck, Users } from "lucide-react";
 import { useState } from "react";
 import type { LoreGraphV25 } from "@cuelock/core";
 import { formatPosition } from "@cuelock/ui";
@@ -15,6 +15,7 @@ export function RoomPanel(props: {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
+  const [copied, setCopied] = useState(false);
 
   async function run(operation: () => Promise<void>) {
     setStatus(""); setBusy(true);
@@ -54,8 +55,10 @@ export function RoomPanel(props: {
         <code>{props.roomId}</code>
         <button className="quiet" type="button" aria-label="Copy room link" onClick={() => void run(async () => {
           await navigator.clipboard.writeText(new URL("?room=" + props.roomId, location.href).href);
+          setCopied(true);
           setStatus("Invite link copied.");
-        })}><Copy size={15}/> Copy link</button>
+          setTimeout(() => setCopied(false), 2000);
+        })}>{copied ? <Check size={15}/> : <Copy size={15}/>} {copied ? "Copied" : "Copy link"}</button>
         <button className="quiet" type="button" disabled={busy} onClick={() => void run(props.leave)}><DoorOpen size={15}/> Leave</button>
       </div>
       {props.room?.hostUid === props.uid && members.filter(([member, value]) =>

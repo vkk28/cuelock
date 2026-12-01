@@ -1,6 +1,6 @@
 import { z } from "zod";
 import {
-  classifyLayer0, contentTokens, detectLanguageFast, estimateTokens, packContext,
+  classifyLayer0, contentTokens, detectLanguageFast, estimateTokens, isLocateIntent, packContext,
   selectTopKLockbox, temporalSlice, verifyOutput,
 } from "@cuelock/core";
 import type { Caption, LoreGraphV25, TemporalSlice } from "@cuelock/core";
@@ -11,6 +11,7 @@ import { CLOSED_WORLD, UNREVEALED, WEB_DEVICE_LANGUAGES } from "./modelManager";
 import type { Generation, ModelOutput, Route } from "./modelManager";
 import { publicAnswer } from "./ledger";
 import type { Answer } from "./ledger";
+import { locateMomentAnswer } from "./momentHelper";
 
 const cited = z.strictObject({ status: z.enum(["GROUNDED", "UNREVEALED"]), citedFactIds: z.array(z.string()).max(12), answer: z.string().max(1600) });
 const refusal = () => publicAnswer(UNREVEALED, [], true);
@@ -46,10 +47,15 @@ export function createRouter(generation?: Generation, review?: Review, config: C
     async ask(input: Ask): Promise<Answer> {
       const started = performance.now();
       const { graph, question } = input;
+      const signal = input.signal ?? new AbortController().signal;
+      if (isLocateIntent(question)) {
+        return locateMomentAnswer({
+          graph, question, generation, online: input.online, deviceOnly: input.deviceOnly, signal,
+        });
+      }
       const slice = temporalSlice(graph, input.position, input.syncOffset, input.captions);
       const score = classifyLayer0(question, slice, config.predicateOverlapTau);
       const online = input.online && !input.deviceOnly;
-      const signal = input.signal ?? new AbortController().signal;
       if (!question.trim() || (score.speculativeForm && !online)) return refusal();
 
       const active = graph.futureLockbox.filter((entry) => entry.revealedAt > slice.cursor);
@@ -112,7 +118,10 @@ export function createRouter(generation?: Generation, review?: Review, config: C
           verdict = await review.evaluate({ query: question, answer: text, context: packed.context, signal,
             future: selectTopKLockbox(active, question, text, gates.flaggedTokens, score.activeEntityIds) });
         } catch { signal.throwIfAborted(); return refusal(); }
-        if (gates.status !== "ALLOW" || !verdict.supportedByPreCursorFacts || verdict.isSpoilerOrConfirmation ||
+        // Non-English cloud answers may localize known nouns or start sentences with non-English words;
+        // still hard-block every LOCKBOX_OUTPUT_HIT, English gate hit, and speculative denial.
+        const translatedProperNounOnly = language !== "en" && !score.speculativeForm && gates.status === "UNKNOWN_PROPER_NOUN";
+        if ((!translatedProperNounOnly && gates.status !== "ALLOW") || !verdict.supportedByPreCursorFacts || verdict.isSpoilerOrConfirmation ||
           (score.speculativeForm && speculativeDenial(text))) return refusal();
       }
       if (modelRefused(text)) return refusal();
@@ -158,8 +167,40 @@ export class RollingMemory {
       duration: position, entities: [], relationships: [], identityMerges: [], futureLockbox: [], benignRealWorldNames: [], beats: [] };
     const slice = temporalSlice(graph, position);
     slice.captions = this.at(position);
-    const speculation = classifyLayer0(question, slice).speculativeForm || /^(?:is|are|did|does|will|was|were)\b/i.test(question.trim());
-    if (!context || (speculation && !online) || !options.generation) return refusal();
+    const layer0 = classifyLayer0(question, slice);
+    const speculation = layer0.speculativeForm || /^(?:is|are|did|does|will|was|were)\b/i.test(question.trim());
+    if (!context || (speculation && !online)) return refusal();
+    const captionFallback = () => {
+      if (speculation) return refusal();
+      const rawLines = context.split("\n")
+        .map((line) => line.replace(/^(?:>>\s*|-\s*)+/, "").replace(/\s+/g, " ").trim())
+        .filter((line) => line.length >= 12);
+      // Merge rolling YouTube caption prefixes where a newer line extends the previous one.
+      const deduped: string[] = [];
+      for (const line of rawLines) {
+        const prev = deduped.at(-1);
+        if (prev && line.toLowerCase().startsWith(prev.toLowerCase().slice(0, Math.min(prev.length, 28)))) {
+          deduped[deduped.length - 1] = line;
+        } else if (!prev || !prev.toLowerCase().includes(line.toLowerCase())) {
+          deduped.push(line);
+        }
+      }
+      if (!deduped.length) return refusal();
+      const terms = new Set(contentTokens(question));
+      const recapLike = layer0.isRecapIntent || /\b(?:just|last|explain\w*|talk\w*|about|said|mention\w*)\b/i.test(question);
+      const chosen = recapLike
+        ? deduped.slice(-3)
+        : deduped
+          .map((line) => ({ line, score: contentTokens(line).filter((token) => terms.has(token)).length }))
+          .filter((item) => item.score > 0)
+          .sort((a, b) => b.score - a.score)
+          .slice(0, 2)
+          .map((item) => item.line);
+      if (!chosen.length) return refusal();
+      const digest = chosen.join(" ").replace(/\s+/g, " ").trim();
+      return verifyOutput(digest, slice, []).status === "ALLOW" ? publicAnswer(digest, [], false) : refusal();
+    };
+    if (!options.generation) return captionFallback();
     try {
       const language = detectLanguageFast(question);
       if (!online && !WEB_DEVICE_LANGUAGES.includes(language)) return refusal();
@@ -167,12 +208,14 @@ export class RollingMemory {
       const prompt = CLOSED_WORLD + "\nWatched captions: " + JSON.stringify(context) + "\nQuestion: " + JSON.stringify(question.slice(0, 960));
       const output = await options.generation.generate(prompt, online ? (WEB_DEVICE_LANGUAGES.includes(language) ? "prefer" : "cloud") : "device", false, options.signal);
       const text = output.text.trim();
-      if (modelRefused(text) || verifyOutput(text, slice, []).status !== "ALLOW") return refusal();
+      const gates = verifyOutput(text, slice, []);
+      const translatedCaptionOnly = online && language !== "en" && gates.status === "UNKNOWN_PROPER_NOUN";
+      if (modelRefused(text) || (!translatedCaptionOnly && gates.status !== "ALLOW")) return refusal();
       if (online && !(await options.review?.support({ query: question, answer: text, context, signal: options.signal }))) return refusal();
       return publicAnswer(text, [], false, output, started, estimateTokens(prompt));
     } catch {
       options.signal.throwIfAborted();
-      return refusal();
+      return captionFallback();
     }
   }
 }

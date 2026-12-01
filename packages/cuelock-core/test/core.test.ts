@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-  alignCaption, buildChapterIndex, buildHoughIndex, citationTag, classifyLayer0, consonantSkeleton,
-  detectChapterHeading, detectLanguageFast, estimateTokens, matchBm25, matchChapter, matchMediaTitle,
-  packContext, pageToChapter, parseRoman, parseTimestamp, scorePredicate,
-  selectTopKLockbox, showcaseGraphs, subtractPreCursorUnigrams, temporalSlice, utf8ByteLength,
+  alignCaption, applySafetyMargin, buildChapterIndex, buildHoughIndex, chapterToEstimatedPage, citationTag, classifyLayer0,
+  consonantSkeleton, detectChapterHeading, detectLanguageFast, estimateTokens, extractTotalPagesHint, firewallXRay,
+  isLocateIntent, locateInTextUnits, locateMemoryMoment, matchBm25, matchChapter, matchMediaTitle,
+  packContext, pageToChapter, parseRoman, parseSmartPosition, parseTimestamp, scorePredicate,
+  selectTopKLockbox, showcaseGraphs, subtractPreCursorUnigrams, temporalDelta, temporalSlice, utf8ByteLength,
   validateGraph, validateIndex, verifyOutput, voteHough,
 } from "../src";
 import type { FutureLockboxEntry, HoughPhoneticPostingsIndex } from "../src";
@@ -201,4 +202,74 @@ it("parses timestamps, converts book page numbers, detects chapter headings, and
   expect(matchMediaTitle("Random cooking vlog - YouTube", showcaseGraphs)).toBeUndefined();
   expect(matchMediaTitle("", showcaseGraphs)).toBeUndefined();
   expect(matchMediaTitle("Anything", [{ id: "empty", title: "the" }])).toBeUndefined();
+
+  expect(applySafetyMargin(90, "video", false)).toBe(90);
+  expect(applySafetyMargin(90, "video", true)).toBe(60);
+  expect(applySafetyMargin(10, "video", true)).toBe(0);
+  expect(applySafetyMargin(26, "book", true)).toBe(25);
+
+  expect(parseSmartPosition("", { kind: "video", duration: 600 })).toBeUndefined();
+  expect(parseSmartPosition("1:30", { kind: "video", duration: 0 })).toBeUndefined();
+  expect(parseSmartPosition("120%", { kind: "video", duration: 600 })).toBeUndefined();
+  expect(parseSmartPosition("25%", { kind: "video", duration: 600 })).toMatchObject({ position: 150, kind: "percent" });
+  expect(parseSmartPosition("s2e5 1:30", { kind: "video", duration: 600 })).toMatchObject({ position: 90, kind: "timestamp", episodeTag: "S2E5" });
+  expect(parseSmartPosition("ep 4 2:00", { kind: "lecture", duration: 600 })).toMatchObject({ position: 120, episodeTag: "Ep 4" });
+  expect(parseSmartPosition("loc 300/600", { kind: "video", duration: 600 })).toMatchObject({ position: 300, kind: "location" });
+  expect(parseSmartPosition("loc 0/600", { kind: "video", duration: 600 })).toBeUndefined();
+  expect(parseSmartPosition("nonsense", { kind: "video", duration: 600 })).toBeUndefined();
+
+  expect(parseSmartPosition("ch 26", { kind: "book", duration: 40 })).toMatchObject({ position: 26, kind: "chapter" });
+  expect(parseSmartPosition("Chapter XXVI", { kind: "book", duration: 40 })).toMatchObject({ position: 26, kind: "chapter" });
+  expect(parseSmartPosition("ch 99", { kind: "book", duration: 40 })).toBeUndefined();
+  expect(parseSmartPosition("p 255/400", { kind: "book", duration: 40 })).toMatchObject({ position: 26, kind: "page" });
+  expect(parseSmartPosition("page 0/400", { kind: "book", duration: 40 })).toBeUndefined();
+  expect(parseSmartPosition("p 255", { kind: "book", duration: 40, defaultTotalPages: 400 })).toMatchObject({ position: 26, kind: "page" });
+  expect(parseSmartPosition("p 0", { kind: "book", duration: 40 })).toBeUndefined();
+  expect(parseSmartPosition("loc 3000/6000", { kind: "book", duration: 40 })).toMatchObject({ position: 20, kind: "location" });
+  expect(parseSmartPosition("26", { kind: "book", duration: 40 })).toMatchObject({ position: 26, kind: "chapter" });
+  expect(parseSmartPosition("255", { kind: "book", duration: 40, defaultTotalPages: 400 })).toMatchObject({ position: 26, kind: "page" });
+  expect(parseSmartPosition("bad", { kind: "book", duration: 40 })).toBeUndefined();
+
+  const delta = temporalDelta(monte, 20, 34);
+  expect(delta.fromCursor).toBe(20);
+  expect(delta.toCursor).toBe(34);
+  expect(delta.newMerges.some((merge) => merge.fromName.includes("Busoni"))).toBe(true);
+  expect(delta.newBeats.every((beat) => beat.startAt > 20 && beat.startAt <= 34)).toBe(true);
+  expect(temporalDelta(monte, 34, 20).fromCursor).toBe(20);
+
+  const xrayBefore = firewallXRay(monte, 26);
+  const xrayAfter = firewallXRay(monte, 34);
+  expect(xrayBefore.guardedIdentities).toBeGreaterThan(xrayAfter.guardedIdentities);
+  expect(xrayBefore.lockedLockboxEntries).toBeGreaterThanOrEqual(xrayAfter.lockedLockboxEntries);
+
+  expect(isLocateIntent("I read this book till Edmond met Abbé Faria, which page should I resume from?")).toBe(true);
+  expect(isLocateIntent("Where did I leave off? Thom and Celia on the bridge")).toBe(true);
+  expect(isLocateIntent("Find my place: linear scan")).toBe(true);
+  expect(isLocateIntent("Is Abbé Busoni secretly Edmond Dantès?")).toBe(false);
+  expect(isLocateIntent("Who is Thom?")).toBe(false);
+  expect(extractTotalPagesHint("my edition has 520 pages")).toBe(520);
+  expect(chapterToEstimatedPage(15, 40, 400)).toBe(145);
+  expect(chapterToEstimatedPage(1, 40, 400)).toBe(1);
+
+  const monteMatches = locateMemoryMoment(monte, "I read until Edmond first met Abbé Faria in prison, which page to resume from?");
+  expect(monteMatches.length).toBeGreaterThan(0);
+  expect(monteMatches[0]!.position).toBeLessThanOrEqual(20);
+  expect(monteMatches[0]!.estimatedPage).toBeGreaterThan(0);
+  expect(monteMatches[0]!.snippet).not.toMatch(/Busoni/i);
+
+  const tears = showcaseGraphs[0]!;
+  const videoMatch = locateMemoryMoment(tears, "Where did Thom and Celia first meet on the bridge?");
+  expect(videoMatch[0]?.position).toBeLessThanOrEqual(90);
+
+  const lecture = showcaseGraphs.find((g) => g.id === "mit-ocw-lecture-cc")!;
+  const lectureMatch = locateMemoryMoment(lecture, "I watched up to linear scan, where should I resume?");
+  expect(lectureMatch.length).toBeGreaterThan(0);
+
+  const pdfMatches = locateInTextUnits([
+    { position: 1, text: "Alice arrived at the harbor in the rain." },
+    { position: 2, text: "Alice first met Bob beside the old clocktower." },
+    { position: 3, text: "Later Bob sailed away alone." },
+  ], "I read till Alice first met Bob, which page?");
+  expect(pdfMatches[0]?.position).toBe(2);
+  expect(pdfMatches[0]?.snippet).toContain("clocktower");
 });

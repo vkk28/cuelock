@@ -9,6 +9,7 @@
   },
   "scripts": {
     "dev": "pnpm --filter @cuelock/studio dev",
+    "bridge": "node --import tsx apps/desktop-bridge/bridge.ts",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck && tsc -p tsconfig.eval.json",
     "test": "pnpm -r test",

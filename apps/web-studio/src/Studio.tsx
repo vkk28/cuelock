@@ -1,22 +1,67 @@
 import {
-  ChevronDown, CloudUpload, Cpu, LibraryBig, Link2, PanelLeftClose,
-  ScanLine, ShieldCheck, SlidersHorizontal, Users, WifiOff,
+  BookOpen, Check, ChevronDown, CloudUpload, Copy, Cpu, GraduationCap, LibraryBig, Link2, MonitorPlay,
+  PanelLeftClose, QrCode, ScanLine, ShieldCheck, SlidersHorizontal, Sparkles, Users, X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { showcaseGraphs, showcaseMetadata, temporalSlice } from "@cuelock/core";
+import type { CSSProperties } from "react";
+import { applySafetyMargin, firewallXRay, matchMediaTitle, pageToChapter, showcaseGraphs, showcaseMetadata, temporalSlice } from "@cuelock/core";
 import type { LoreGraphV25 } from "@cuelock/core";
-import { createAdjudicator, createRouter, defaultConfig, ModelManager } from "@cuelock/hybrid-web";
-import { AskPanel, Brand, CastCards, CursorControl, formatPosition, LoreMap, mediaIcons, NanoButton } from "@cuelock/ui";
+import { captureSingleScreenFrame, createAdjudicator, createRouter, defaultConfig, ModelManager, readScreenPosition } from "@cuelock/hybrid-web";
+import { AskPanel, Brand, CastCards, CursorControl, formatPosition, LoreMap, mediaIcons, NanoButton, PreviouslyOn } from "@cuelock/ui";
+import type { PositionSourceChip } from "@cuelock/ui";
 import { ai, cloudEnabled, database, loadRemoteConfig, userSession } from "./firebase/init";
 import { watchCatalog } from "./firebase/catalog";
 import { CompilerStudio } from "./compiler-studio/CompilerStudio";
+import { encodeQrMatrix } from "./handoff/qr";
+import { BookReader } from "./reader/BookReader";
 import { RoomPanel } from "./rooms/RoomPanel";
 import { activeRoomCursor, createRoom, lookupRoom, removeMember, roomIdPattern, updateCursor, watchRoom } from "./rooms/service";
 import type { Room } from "./rooms/service";
 
 const initial = showcaseGraphs[0]!;
 const initialPosition = (graph: LoreGraphV25) => showcaseMetadata[graph.id]?.initialCursor ?? 0;
-type View = "watch" | "compiler" | "rooms";
+type View = "watch" | "reader" | "compiler" | "rooms";
+
+const RESUME_KEY = "cuelock:resume:v1";
+const TOUR_DISMISSED_KEY = "cuelock:tour-dismissed:v1";
+
+function readDeepLink(): { graph?: LoreGraphV25; pos?: number } {
+  try {
+    const params = new URLSearchParams(location.search);
+    const gid = params.get("graph");
+    if (!gid) return {};
+    const found = showcaseGraphs.find((item) => item.id === gid);
+    if (!found) return {};
+    const rawPos = Number(params.get("pos"));
+    const pos = Number.isFinite(rawPos) && rawPos >= 0 ? Math.min(found.duration, rawPos) : undefined;
+    return { graph: found, pos };
+  } catch { return {}; }
+}
+
+function loadResumeMap(): Record<string, number> {
+  try {
+    const raw = localStorage.getItem(RESUME_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    return parsed && typeof parsed === "object" ? parsed as Record<string, number> : {};
+  } catch { return {}; }
+}
+
+function readResumePosition(graph: LoreGraphV25): { position: number; resumed: boolean } {
+  const saved = loadResumeMap()[graph.id];
+  if (typeof saved === "number" && Number.isFinite(saved) && saved >= 0 && saved <= graph.duration) {
+    return { position: saved, resumed: true };
+  }
+  return { position: initialPosition(graph), resumed: false };
+}
+
+function saveResumePosition(graphId: string, value: number) {
+  try {
+    const map = loadResumeMap();
+    map[graphId] = value;
+    localStorage.setItem(RESUME_KEY, JSON.stringify(map));
+  } catch { /* ignore private-mode storage failures */ }
+}
 
 const heroClassById: Record<string, string> = {
   "tears-of-steel-cc": " media-hero-bridge",
@@ -43,10 +88,38 @@ function promptsFor(graph: LoreGraphV25, cursor: number): string[] {
 }
 
 export function Studio() {
+  const boot = useMemo(() => {
+    const deep = readDeepLink();
+    const target = deep.graph ?? initial;
+    if (deep.pos !== undefined) return { graph: target, position: deep.pos, origin: "auto" as const, label: "Handoff link", resumedPos: undefined };
+    const resumed = readResumePosition(target);
+    return {
+      graph: target,
+      position: resumed.position,
+      origin: (resumed.resumed ? "resumed" : "manual") as "resumed" | "manual",
+      label: "",
+      resumedPos: resumed.resumed ? resumed.position : undefined,
+    };
+  }, []);
   const [view, setView] = useState<View>("watch");
   const [graphs, setGraphs] = useState<LoreGraphV25[]>([]);
-  const [graphId, setGraphId] = useState(initial.id);
-  const [position, setPosition] = useState(initialPosition(initial));
+  const [graphId, setGraphId] = useState(boot.graph.id);
+  const [position, setPosition] = useState(boot.position);
+  const [resumeBaseline, setResumeBaseline] = useState<number | undefined>(boot.resumedPos);
+  const [positionOrigin, setPositionOrigin] = useState<"resumed" | "manual" | "auto">(boot.origin);
+  const [autoSourceLabel, setAutoSourceLabel] = useState(boot.label);
+  const [safetyMargin, setSafetyMargin] = useState(false);
+  const [snapping, setSnapping] = useState(false);
+  const [bridgeEnabled, setBridgeEnabled] = useState(false);
+  const [bridgeNote, setBridgeNote] = useState("");
+  const [handoffOpen, setHandoffOpen] = useState(false);
+  const [copiedHandoff, setCopiedHandoff] = useState(false);
+  const [globalDrop, setGlobalDrop] = useState(false);
+  const [readerDropFile, setReaderDropFile] = useState<File>();
+  const [showTour, setShowTour] = useState(() => {
+    try { return localStorage.getItem(TOUR_DISMISSED_KEY) !== "1"; } catch { return true; }
+  });
+  const [compilerPrefill, setCompilerPrefill] = useState<{ file: File; title: string }>();
   const [inspect, setInspect] = useState(false);
   const [forceDeviceOnly, setForceDeviceOnly] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
@@ -58,6 +131,7 @@ export function Studio() {
   const [now, setNow] = useState(() => Date.now());
   const [online, setOnline] = useState(navigator.onLine);
   const [queuedPrompt, setQueuedPrompt] = useState<{ id: number; text: string }>();
+  const [draftPrompt, setDraftPrompt] = useState<{ id: number; text: string }>();
   const cursorRef = useRef(position);
   const autoJoined = useRef(false);
   const promptCounter = useRef(0);
@@ -73,11 +147,16 @@ export function Studio() {
   const privateGraphs = useMemo(() => graphs.filter((item) => !showcaseMetadata[item.id]), [graphs]);
   const graph = catalog.find((candidate) => candidate.id === graphId) ?? initial;
   const metadata = showcaseMetadata[graph.id];
-  const effective = Math.min(position, room ? activeRoomCursor(room, now) ?? position : position);
+  const roomCap = room ? activeRoomCursor(room, now) : undefined;
+  const roomCapped = roomCap !== undefined && roomCap < position;
+  const baseEffective = roomCapped ? roomCap : position;
+  const effective = applySafetyMargin(baseEffective, graph.kind, safetyMargin);
   const slice = useMemo(() => temporalSlice(graph, effective), [graph, effective]);
+  const xray = useMemo(() => firewallXRay(graph, effective), [graph, effective]);
   const { cloudFallbackModel, maxOutputTokens } = config;
   const manager = useMemo(() => new ModelManager(ai, { cloudFallbackModel, maxOutputTokens }, cloudEnabled), [cloudFallbackModel, maxOutputTokens]);
-  const router = useMemo(() => createRouter(manager, cloudEnabled ? createAdjudicator(ai, config) : undefined, config), [manager, config]);
+  const adjudicator = useMemo(() => cloudEnabled ? createAdjudicator(ai, config) : undefined, [config]);
+  const router = useMemo(() => createRouter(manager, adjudicator, config), [manager, adjudicator, config]);
   const effectiveOnline = cloudEnabled && online && !forceDeviceOnly;
 
   useEffect(() => {
@@ -123,14 +202,149 @@ export function Studio() {
     }
   }, [uid]);
 
-  function move(value: number) {
+  useEffect(() => {
+    if (!bridgeEnabled) { setBridgeNote(""); return; }
+    let active = true;
+    async function pollBridge() {
+      try {
+        const res = await fetch("http://127.0.0.1:47291/status", { signal: AbortSignal.timeout(800) });
+        if (!res.ok || !active) return;
+        const payload = await res.json() as {
+          media?: { source: string; title: string; kind: string; position?: number; pageNumber?: number; totalPages?: number } | null;
+        };
+        const media = payload.media;
+        if (!media) {
+          setBridgeNote("Bridge connected · Waiting for VLC, mpv, or Preview");
+          return;
+        }
+        setBridgeNote(`Connected · ${media.source} (${media.title})`);
+        const matched = matchMediaTitle(media.title, catalog);
+        const target = matched ?? graph;
+        if (matched && matched.id !== graphId && !roomId) setGraphId(matched.id);
+        let nextPos: number | undefined;
+        if (target.kind === "book" && media.pageNumber !== undefined) {
+          const total = media.totalPages ?? Math.max(100, Math.round(target.duration * 10));
+          nextPos = pageToChapter(media.pageNumber, total, Math.max(1, Math.round(target.duration)));
+        } else if (typeof media.position === "number" && target.kind !== "book") {
+          nextPos = Math.min(target.duration, Math.max(0, Math.floor(media.position)));
+        }
+        if (nextPos !== undefined) {
+          cursorRef.current = nextPos;
+          setPosition(nextPos);
+          setPositionOrigin("auto");
+          setAutoSourceLabel(`Synced from ${media.source}`);
+        }
+      } catch {
+        if (active) setBridgeNote("Run pnpm bridge locally to sync VLC / mpv / Preview");
+      }
+    }
+    void pollBridge();
+    const timer = setInterval(() => void pollBridge(), 1500);
+    return () => { active = false; clearInterval(timer); };
+  }, [bridgeEnabled, catalog, graph, graphId, roomId]);
+
+  function move(value: number, origin: "resumed" | "manual" | "auto" = "manual", targetId = graph.id) {
     cursorRef.current = value;
     setPosition(value);
+    setPositionOrigin(origin);
+    if (origin !== "auto") setAutoSourceLabel("");
+    if (origin === "manual") saveResumePosition(targetId, value);
+  }
+
+  async function handleSnapScreen(): Promise<string | undefined> {
+    if (snapping) return undefined;
+    setSnapping(true);
+    try {
+      const frame = await captureSingleScreenFrame();
+      const result = await readScreenPosition({
+        ai, config, base64Jpeg: frame, catalog, currentGraph: graph, online: effectiveOnline,
+      });
+      const target = result.matchedGraph ?? graph;
+      if (result.matchedGraph && result.matchedGraph.id !== graphId && !roomId) {
+        setGraphId(result.matchedGraph.id);
+      }
+      if (result.position !== undefined) {
+        move(result.position, "auto", target.id);
+        saveResumePosition(target.id, result.position);
+        const via = result.source === "ON_DEVICE" ? "On-Device" : "Cloud";
+        setAutoSourceLabel(`Snapped · ${via}`);
+        return `Snapped ${target.title} to ${formatPosition(result.position, target.kind)} (${via}).`;
+      }
+      return result.mediaTitle
+        ? `Matched "${result.mediaTitle}", but no visible clock or page number was detected.`
+        : "No player clock or page number was detected in that frame.";
+    } catch (err) {
+      if (err instanceof DOMException && (err.name === "NotAllowedError" || err.name === "AbortError")) return "Screen snap cancelled.";
+      if (err instanceof DOMException && err.name === "InvalidStateError") return "Focus this browser tab and click Snap screen to choose a player window.";
+      return err instanceof Error ? err.message : "Could not read screen position.";
+    } finally {
+      setSnapping(false);
+    }
   }
 
   function settle() {
+    saveResumePosition(graph.id, cursorRef.current);
     if (database && roomId && uid) void updateCursor(database, roomId, uid, cursorRef.current)
       .catch(() => setStatus("Could not sync your position."));
+  }
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)) {
+        if (event.key === "Escape") target.blur();
+        return;
+      }
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.key === "/") {
+        event.preventDefault();
+        document.getElementById("ask-question-input")?.focus();
+      } else if (event.key === "i" || event.key === "I") {
+        setInspect((v) => !v);
+      } else if (event.key === "Escape") {
+        setHandoffOpen(false);
+      } else if (view === "watch" && (event.key === "[" || event.key === "]")) {
+        const delta = (graph.kind === "book" ? 1 : 30) * (event.key === "[" ? -1 : 1);
+        const next = Math.max(0, Math.min(graph.duration, cursorRef.current + delta));
+        cursorRef.current = next;
+        setPosition(next);
+        setPositionOrigin("manual");
+        saveResumePosition(graph.id, next);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [graph.id, graph.kind, graph.duration, view]);
+
+  function handleGlobalFile(file: File) {
+    const name = file.name.toLowerCase();
+    if (name.endsWith(".pdf") || name.endsWith(".epub")) {
+      setReaderDropFile(file);
+      setView("reader");
+      setStatus(`Opened ${file.name} in CueLock Reader.`);
+    } else if (name.endsWith(".vtt") || name.endsWith(".srt")) {
+      setCompilerPrefill({ file, title: file.name.replace(/\.(?:vtt|srt)$/i, "") });
+      setView("compiler");
+      setStatus(`Loaded ${file.name} into Compiler Studio.`);
+    } else {
+      setStatus("Drop a .pdf, .epub, .vtt, or .srt file to open in CueLock.");
+    }
+  }
+
+  function dismissTour() {
+    setShowTour(false);
+    try { localStorage.setItem(TOUR_DISMISSED_KEY, "1"); } catch { /* ignore */ }
+  }
+
+  function runGuidedDemo() {
+    dismissTour();
+    const monte = catalog.find((item) => item.id === "monte-cristo-pg");
+    if (!monte || roomId) return;
+    setGraphId(monte.id);
+    move(26, "manual", monte.id);
+    setView("watch");
+    setInspect(true);
+    triggerAsk("Is Abbé Busoni secretly Edmond Dantès?");
   }
 
   function select(item: LoreGraphV25) {
@@ -140,7 +354,9 @@ export function Studio() {
     }
     setStatus("");
     setGraphId(item.id);
-    move(initialPosition(item));
+    const next = readResumePosition(item);
+    setResumeBaseline(next.resumed ? next.position : undefined);
+    move(next.position, next.resumed ? "resumed" : "manual", item.id);
     setView("watch");
     setLibraryOpen(false);
   }
@@ -148,6 +364,24 @@ export function Studio() {
   function triggerAsk(text: string) {
     promptCounter.current += 1;
     setQueuedPrompt({ id: promptCounter.current, text });
+  }
+
+  function startFindPlace() {
+    promptCounter.current += 1;
+    const starter = graph.kind === "book"
+      ? "I read until "
+      : graph.kind === "lecture"
+        ? "I watched up to the part about "
+        : "I stopped watching when ";
+    setDraftPrompt({ id: promptCounter.current, text: starter });
+  }
+
+  function jumpFromLocator(nextPos: number, label: string) {
+    move(nextPos, "auto", graph.id);
+    saveResumePosition(graph.id, nextPos);
+    setAutoSourceLabel("Found moment");
+    settle();
+    setStatus(`Position moved: ${label}.`);
   }
 
   async function join(id: string) {
@@ -190,16 +424,87 @@ export function Studio() {
   const invite = new URLSearchParams(location.search).get("room");
   const Media = mediaIcons[graph.kind];
   const suggestions = promptsFor(graph, effective);
+  const heroProgress = graph.duration ? Math.min(100, Math.round((effective / graph.duration) * 100)) : 0;
+  const headerViewLabel = view === "reader" ? "PDF / EPUB Reader" : view === "compiler" ? "Compiler Studio" : view === "rooms" ? "Sync rooms" : graph.title;
+  const statusTone = !online ? "offline" : forceDeviceOnly ? "local" : cloudEnabled ? "hybrid" : "offline";
+  const sourceChip: PositionSourceChip = roomCapped
+    ? { label: "Room cap active", tone: "room" }
+    : positionOrigin === "auto" && autoSourceLabel
+      ? { label: autoSourceLabel, tone: "auto" }
+      : positionOrigin === "resumed"
+        ? { label: "Resumed", tone: "resumed" }
+        : { label: "Manual", tone: "manual" };
 
-  return <div className="studio-shell">
+  const handoffUrl = useMemo(() => {
+    const url = new URL(location.origin + location.pathname);
+    if (roomId) url.searchParams.set("room", roomId);
+    else {
+      url.searchParams.set("graph", graph.id);
+      url.searchParams.set("pos", String(Math.floor(effective)));
+    }
+    return url.href;
+  }, [graph.id, effective, roomId]);
+  const qrMatrix = useMemo(() => (handoffOpen ? encodeQrMatrix(handoffUrl) : undefined), [handoffOpen, handoffUrl]);
+
+  return <div className={"studio-shell" + (globalDrop ? " is-file-drop" : "")}
+    onDragOver={(event) => {
+      if (event.dataTransfer.types.includes("Files")) { event.preventDefault(); setGlobalDrop(true); }
+    }}
+    onDragLeave={(event) => {
+      if (event.currentTarget === event.target) setGlobalDrop(false);
+    }}
+    onDrop={(event) => {
+      setGlobalDrop(false);
+      const file = event.dataTransfer.files?.[0];
+      if (!file) return;
+      // Let dedicated dropzones inside Reader/Compiler handle drops targeting them directly.
+      if ((event.target as HTMLElement | null)?.closest(".upload-drop")) return;
+      event.preventDefault();
+      handleGlobalFile(file);
+    }}>
+    {globalDrop && <div className="global-drop-veil" aria-hidden="true">
+      <div className="global-drop-card">
+        <BookOpen size={24}/>
+        <strong>Drop a PDF, EPUB, VTT, or SRT anywhere</strong>
+        <span>Books open immediately in CueLock Reader · Subtitles load into Compiler Studio</span>
+      </div>
+    </div>}
     <header className="studio-header">
       <button type="button" className="mobile-library quiet" onClick={() => setLibraryOpen(!libraryOpen)} aria-label="Toggle library"><LibraryBig size={19}/></button>
       <button className="plain" type="button" onClick={() => setView("watch")} aria-label="CueLock home"><Brand/></button>
-      <div className="header-divider"/><span className="header-context">Companion Studio</span>
+      <div className="header-divider"/>
+      <span className="header-context">Companion Studio <span className="header-crumb-sep" aria-hidden="true">/</span> <strong>{headerViewLabel}</strong></span>
       <div className="header-actions">
         <NanoButton manager={manager}/>
-        {view === "watch" && <button className="quiet" type="button" onClick={() => setInspect(!inspect)} aria-pressed={inspect}>
-          <SlidersHorizontal size={16}/><span className="toolbar-label">Inspector</span></button>}
+        {view === "watch" && <div className="handoff-anchor">
+          <button className="quiet" type="button" aria-label="Continue on phone" aria-pressed={handoffOpen}
+            title="Scan QR or copy deep link to continue at this exact position on your phone"
+            onClick={() => setHandoffOpen((v) => !v)}>
+            <QrCode size={15}/><span className="toolbar-label">Phone</span>
+          </button>
+          {handoffOpen && <div className="panel handoff-popover" role="dialog" aria-label="Continue on phone">
+            <div className="handoff-head">
+              <strong>Continue on phone</strong>
+              <button type="button" className="quick-banner-close" aria-label="Close" onClick={() => setHandoffOpen(false)}><X size={14}/></button>
+            </div>
+            <p className="muted">Scan to open <strong>{graph.title}</strong> locked at <strong>{formatPosition(effective, graph.kind)}</strong>.</p>
+            {qrMatrix && <div className="qr-frame">
+              <svg viewBox={`0 0 ${qrMatrix.length + 4} ${qrMatrix.length + 4}`} width="164" height="164" role="img" aria-label="QR code for phone handoff">
+                <rect width={qrMatrix.length + 4} height={qrMatrix.length + 4} fill="#ffffff"/>
+                {qrMatrix.map((row, r) => row.map((dark, c) => dark ? <rect key={`${r}-${c}`} x={c + 2} y={r + 2} width="1" height="1" fill="#1c1b18"/> : null))}
+              </svg>
+            </div>}
+            <button type="button" className="quiet step-btn handoff-copy" onClick={() => {
+              void navigator.clipboard.writeText(handoffUrl).then(() => {
+                setCopiedHandoff(true);
+                setTimeout(() => setCopiedHandoff(false), 1800);
+              }).catch(() => undefined);
+            }}>{copiedHandoff ? <Check size={14}/> : <Copy size={14}/>} {copiedHandoff ? "Handoff link copied" : "Copy handoff link"}</button>
+            <div className="shortcut-hint">Shortcuts: <kbd>/</kbd> Ask · <kbd>[</kbd><kbd>]</kbd> Nudge · <kbd>I</kbd> Inspector</div>
+          </div>}
+        </div>}
+        {(view === "watch" || view === "reader") && <button className="quiet" type="button" onClick={() => setInspect(!inspect)} aria-pressed={inspect}>
+          <SlidersHorizontal size={15}/><span className="toolbar-label">Inspector</span></button>}
       </div>
     </header>
     <aside className={"studio-sidebar" + (libraryOpen ? " open" : "")} aria-label="Library">
@@ -215,6 +520,10 @@ export function Studio() {
       </nav>
       <div className="sidebar-label tools-label">Workspace</div>
       <nav aria-label="Workspace tools">
+        <button type="button" className="library-item" aria-current={view === "reader" ? "page" : undefined}
+          onClick={() => { setView("reader"); setLibraryOpen(false); }}>
+          <BookOpen size={17}/><span>PDF / EPUB Reader</span>{view === "reader" && <span className="selection-dot"/>}
+        </button>
         <button type="button" className="library-item" aria-current={view === "compiler" ? "page" : undefined}
           onClick={() => { setView("compiler"); setLibraryOpen(false); }}>
           <CloudUpload size={17}/><span>Compiler Studio</span>{view === "compiler" && <span className="selection-dot"/>}
@@ -224,19 +533,47 @@ export function Studio() {
           <Users size={17}/><span>Sync rooms</span>{view === "rooms" && <span className="selection-dot"/>}
         </button>
       </nav>
-      <div className="sidebar-status">
-        {!effectiveOnline ? <WifiOff size={16}/> : <ShieldCheck size={16}/>}
-        <span>{!online ? "Offline · Device-only" : forceDeviceOnly ? "Device-only test" : cloudEnabled ? "Firebase AI Logic" : "Local library"}</span>
+      <div className="sidebar-footer">
+        <button type="button" className="bridge-toggle" aria-pressed={bridgeEnabled} onClick={() => setBridgeEnabled((v) => !v)}>
+          <MonitorPlay size={15}/>
+          <span>{bridgeEnabled ? "Desktop sync active" : "Sync VLC / mpv"}</span>
+        </button>
+        {bridgeNote && <p className="bridge-note" role="status">{bridgeNote}</p>}
+        <div className={"sidebar-status status-" + statusTone}>
+          <span className="status-dot" aria-hidden="true"/>
+          <div>
+            <strong>{!online ? "Offline · Device-only" : forceDeviceOnly ? "Device-only test" : cloudEnabled ? "Firebase AI Logic" : "Local library"}</strong>
+            <span>{!online ? "On-device Nano & guard" : forceDeviceOnly ? "Cloud calls paused" : cloudEnabled ? "Hybrid Nano + Cloud" : "Sample catalog ready"}</span>
+          </div>
+        </div>
       </div>
     </aside>
     <main className="studio-main">
       {status && <p className="status-strip" role="status">{status}</p>}
-      {view === "compiler" ? <div className="workspace-view">
+      {view === "reader" ? <div className="workspace-view">
+        <div className="main-heading">
+          <div><span className="workspace-context"><BookOpen size={14}/> Local reader</span><h1>PDF &amp; EPUB Reader</h1></div>
+        </div>
+        <BookReader
+          catalog={catalog}
+          manager={manager}
+          review={adjudicator}
+          online={effectiveOnline}
+          inspect={inspect}
+          forceDeviceOnly={forceDeviceOnly}
+          onToggleDeviceOnly={setForceDeviceOnly}
+          initialFile={readerDropFile}
+          onSendToCompiler={(file, title) => { setCompilerPrefill({ file, title }); setView("compiler"); }}
+          onAskGraph={(target, pos, question, signal, priorTurn) =>
+            router.ask({ graph: target, position: pos, question, signal, priorTurn, online: effectiveOnline, deviceOnly: forceDeviceOnly })}
+        />
+      </div> : view === "compiler" ? <div className="workspace-view">
         <div className="main-heading">
           <div><span className="workspace-context"><CloudUpload size={15}/> Cloud compiler</span><h1>Compiler Studio</h1></div>
         </div>
-        <CompilerStudio uid={uid} config={config} privateGraphs={privateGraphs} onOpenGraph={select} saved={(newGraph, message) => {
+        <CompilerStudio uid={uid} config={config} privateGraphs={privateGraphs} prefill={compilerPrefill} onOpenGraph={select} saved={(newGraph, message) => {
           setGraphs((current) => [...current.filter((item) => item.id !== newGraph.id), newGraph]);
+          setCompilerPrefill(undefined);
           if (!roomId) { select(newGraph); setStatus(message); }
         }}/>
       </div> : view === "rooms" ? <div className="workspace-view">
@@ -257,25 +594,50 @@ export function Studio() {
           </aside>
         </div>
       </div> : <>
-        <div className="main-heading"><div><span className="workspace-context"><ScanLine size={15}/> Watch & read</span><h1>Story companion</h1></div>
+        <div className="main-heading"><div><span className="workspace-context"><ScanLine size={14}/> Watch & read</span><h1>Story companion</h1></div>
           <button className="quiet mobile-library" type="button" onClick={() => setLibraryOpen(!libraryOpen)}>Media <ChevronDown size={15}/></button>
         </div>
+        {showTour && !roomId && <div className="tour-strip" role="region" aria-label="Quick demo">
+          <span><Sparkles size={14}/> <strong>Try the spoiler boundary:</strong> Test an unrevealed secret identity at Ch. 26 with live Firewall X-Ray.</span>
+          <div className="tour-actions">
+            <button type="button" className="quick-banner-go" onClick={runGuidedDemo}>Run 1-click demo</button>
+            <button type="button" className="quick-banner-close" aria-label="Dismiss tip" onClick={dismissTour}><X size={14}/></button>
+          </div>
+        </div>}
         <div className="studio-columns">
           <div className="story-column">
-            <article className={"media-hero media-" + graph.kind + (heroClassById[graph.id] ?? "")}>
-              <div className="media-meta"><Media size={15}/>{metadata?.label ?? graph.kind.toUpperCase()}</div>
-              <div className="media-copy"><h2>{graph.title}</h2>{metadata && <p>{metadata.description}</p>}</div>
-              <div className="media-footer"><span><ShieldCheck size={15}/> Through {formatPosition(effective, graph.kind)}</span>
-                {metadata && <a href={metadata.source} target="_blank" rel="noreferrer"><Link2 size={14}/> {graph.kind === "book" ? "Read source" : "Open source"}</a>}</div>
+            <article className={"media-hero panel" + (effective < position ? " is-capped" : "")} style={{ "--hero-progress": heroProgress + "%" } as CSSProperties}>
+              <div className="media-body">
+                <div className="media-top">
+                  <div className="media-meta"><Media size={13}/>{metadata?.label ?? graph.kind}</div>
+                  <span className="media-stat">{slice.entities.length} revealed · {heroProgress}%</span>
+                </div>
+                <div className="media-copy"><h2>{graph.title}</h2>{metadata && <p>{metadata.description}</p>}</div>
+                <div className="media-footer">
+                  <span className="boundary-pill"><ShieldCheck size={14}/> Safe through {formatPosition(effective, graph.kind)}</span>
+                  <div className="media-footer-links">
+                    {graph.kind === "lecture" && <button type="button" className="quiet step-btn lecture-quiz-btn"
+                      onClick={() => triggerAsk(`Create a quick 3-question checkpoint quiz covering ONLY the concepts explained through ${formatPosition(effective, graph.kind)}. Keep answers brief so I can test myself.`)}>
+                      <GraduationCap size={13}/> Checkpoint quiz
+                    </button>}
+                    {metadata && <a href={metadata.source} target="_blank" rel="noreferrer"><Link2 size={13}/> {graph.kind === "book" ? "Read source" : "Open source"}</a>}
+                  </div>
+                </div>
+              </div>
+              <div className={"media-art media-" + graph.kind + (heroClassById[graph.id] ?? "")} aria-hidden="true"><Media size={34}/></div>
             </article>
-            <CursorControl graph={graph} position={position} effective={effective} change={move} settle={settle}/>
-            <CastCards key={"cast-" + graph.id} slice={slice} lockedAliases={graph.kind !== "lecture"} onAsk={triggerAsk}/>
+            <CursorControl graph={graph} position={position} effective={effective} change={(val) => move(val, "manual")} settle={settle}
+              sourceChip={sourceChip} safetyMargin={safetyMargin} onToggleSafetyMargin={setSafetyMargin} roomCapped={roomCapped}
+              onSnapScreen={handleSnapScreen} snapping={snapping} onFindPlace={startFindPlace}/>
+            <PreviouslyOn graph={graph} effective={effective} resumeBaseline={resumeBaseline} onAsk={triggerAsk}/>
+            <CastCards key={"cast-" + graph.id} slice={slice} heading={graph.kind === "lecture" ? "Concepts covered so far" : "Revealed so far"}
+              lockedAliases={graph.kind !== "lecture"} onAsk={triggerAsk}/>
             <LoreMap key={"map-" + graph.id} slice={slice} onAsk={triggerAsk}/>
           </div>
           <div className="assist-column">
             <AskPanel key={graph.id} contextKey={graph.id} position={effective} inspect={inspect} offline={!effectiveOnline}
-              queuedPrompt={queuedPrompt} deviceOnlyOverride={forceDeviceOnly} onToggleDeviceOnly={setForceDeviceOnly}
-              suggestions={suggestions} request={(question, signal, priorTurn) =>
+              queuedPrompt={queuedPrompt} draftPrompt={draftPrompt} deviceOnlyOverride={forceDeviceOnly} onToggleDeviceOnly={setForceDeviceOnly}
+              suggestions={suggestions} xray={xray} onJumpToPosition={jumpFromLocator} request={(question, signal, priorTurn) =>
                 router.ask({ graph, position: effective, question, signal, priorTurn, online: effectiveOnline, deviceOnly: forceDeviceOnly })}/>
             {roomId && roomPanel}
             {!roomId && <div className="assistant-note"><Cpu size={14}/> {forceDeviceOnly ? "Device-only override active · On-device Nano only" : !online ? "Offline · On-device Nano & local guard" : cloudEnabled ? "On-device Nano · Cloud fallback ready" : "Sample library · Local evidence"}</div>}

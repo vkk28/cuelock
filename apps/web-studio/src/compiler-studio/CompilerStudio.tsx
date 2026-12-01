@@ -25,22 +25,31 @@ function formatSize(bytes: number) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
 }
 
-export function CompilerStudio({ uid, config, privateGraphs, onOpenGraph, saved }: {
-  uid?: string; config: CueLockConfig; privateGraphs: LoreGraphV25[];
+export function CompilerStudio({ uid, config, privateGraphs, prefill, onOpenGraph, saved }: {
+  uid?: string; config: CueLockConfig; privateGraphs: LoreGraphV25[]; prefill?: { file: File; title: string };
   onOpenGraph: (graph: LoreGraphV25) => void; saved: (graph: LoreGraphV25, message: string) => void;
 }) {
-  const [file, setFile] = useState<File>();
-  const [title, setTitle] = useState("");
+  const [file, setFile] = useState<File | undefined>(prefill?.file);
+  const [title, setTitle] = useState(prefill?.title ?? "");
   const [lecture, setLecture] = useState(false);
   const [thinkingOverride, setThinkingOverride] = useState<CueLockConfig["compilerThinkingLevel"]>();
   const [progress, setProgress] = useState<CompileProgress>();
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState(prefill ? `Loaded ${prefill.title} from CueLock Reader. Click Compile graph to build a private Lore Graph.` : "");
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const abort = useRef<AbortController | undefined>(undefined);
   const job = useRef<ReturnType<typeof createCompileJob> | undefined>(undefined);
   const inputRef = useRef<HTMLInputElement>(null);
   useEffect(() => () => abort.current?.abort(), []);
+  useEffect(() => {
+    if (!prefill) return;
+    job.current = undefined;
+    setProgress(undefined);
+    setFile(prefill.file);
+    setTitle(prefill.title);
+    setStatus(`Loaded ${prefill.title} from CueLock Reader. Click Compile graph to build a private Lore Graph.`);
+  }, [prefill]);
 
   function resetJob() {
     job.current = undefined;
@@ -108,10 +117,12 @@ export function CompilerStudio({ uid, config, privateGraphs, onOpenGraph, saved 
         <div><h2>Import a subtitle file or ebook</h2><span className="muted">Build a private, spoiler-bounded Lore Graph and cursor index.</span></div>
       </div>
       <form onSubmit={(event) => { event.preventDefault(); void compile(); }}>
-        <div className={"upload-drop" + (file ? " has-file" : "")}
-          onDragOver={(event) => event.preventDefault()}
+        <div className={"upload-drop" + (file ? " has-file" : "") + (dragging ? " is-dragging" : "")}
+          onDragOver={(event) => { event.preventDefault(); if (!busy) setDragging(true); }}
+          onDragLeave={() => setDragging(false)}
           onDrop={(event) => {
             event.preventDefault();
+            setDragging(false);
             if (!busy && event.dataTransfer.files[0]) { resetJob(); setFile(event.dataTransfer.files[0]); }
           }}>
           <FileText size={32}/>

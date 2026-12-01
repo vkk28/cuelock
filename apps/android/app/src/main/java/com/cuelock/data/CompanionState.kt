@@ -1,13 +1,29 @@
 package com.cuelock.data
 
 import android.content.Context
+import com.cuelock.background.CueLockWidgetProvider
 
 class CompanionState(context: Context) {
-    private val prefs = context.applicationContext.getSharedPreferences("cuelock_companion", Context.MODE_PRIVATE)
+    private val appContext = context.applicationContext
+    private val prefs = appContext.getSharedPreferences("cuelock_companion", Context.MODE_PRIVATE)
 
     var activeGraphId: String
         get() = prefs.getString("active_graph_id", "tears-of-steel-cc") ?: "tears-of-steel-cc"
         set(value) { prefs.edit().putString("active_graph_id", value).apply() }
+
+    var activeTitleLabel: String?
+        get() = prefs.getString("active_title_label", null)
+        set(value) {
+            prefs.edit().putString("active_title_label", value).apply()
+            CueLockWidgetProvider.refreshAll(appContext)
+        }
+
+    var activePositionLabel: String?
+        get() = prefs.getString("active_position_label", null)
+        set(value) {
+            prefs.edit().putString("active_position_label", value).apply()
+            CueLockWidgetProvider.refreshAll(appContext)
+        }
 
     var backgroundBannerEnabled: Boolean
         get() = prefs.getBoolean("background_banner", false)

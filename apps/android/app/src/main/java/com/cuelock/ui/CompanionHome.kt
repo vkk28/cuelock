@@ -43,7 +43,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -88,11 +88,18 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-internal val cueLockTheme = darkColorScheme(
-    primary = Color(0xFFC9F36B), onPrimary = Color(0xFF182209),
-    background = Color(0xFF111413), onBackground = Color(0xFFF1F4EE),
-    surface = Color(0xFF191D1B), onSurface = Color(0xFFF1F4EE),
-    surfaceVariant = Color(0xFF222A23), onSurfaceVariant = Color(0xFFC9D2C8), outline = Color(0xFF424E43),
+// "Paper" light theme, shared with the Web Studio and Chrome side panel.
+internal val cueLockTheme = lightColorScheme(
+    primary = Color(0xFF4451C4), onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFEEF0FB), onPrimaryContainer = Color(0xFF313C9C),
+    secondary = Color(0xFF2C7656), onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFE8F3EC), onSecondaryContainer = Color(0xFF2C7656),
+    tertiary = Color(0xFF95580F), tertiaryContainer = Color(0xFFFBF1E1), onTertiaryContainer = Color(0xFF95580F),
+    background = Color(0xFFF6F4EF), onBackground = Color(0xFF1D1C1A),
+    surface = Color(0xFFFFFFFF), onSurface = Color(0xFF1D1C1A),
+    surfaceVariant = Color(0xFFF2EFE8), onSurfaceVariant = Color(0xFF44413B),
+    surfaceContainer = Color(0xFFFBFAF7), surfaceContainerHigh = Color(0xFFFFFFFF), surfaceContainerLow = Color(0xFFFBFAF7),
+    outline = Color(0xFFD7D0C2), outlineVariant = Color(0xFFE7E2D8),
 )
 
 private suspend fun readNanoStatus(router: HybridRouter): OnDeviceModelStatus = try {
@@ -352,7 +359,7 @@ fun CompanionHome(app: FirebaseApp, library: Library, cloud: Boolean) {
 
                 Card(
                     colors = CardDefaults.cardColors(containerColor = cueLockTheme.surfaceVariant),
-                    border = BorderStroke(1.dp, Color(0xFF475B3A)),
+                    border = BorderStroke(1.dp, Color(0xFFD3D7F3)),
                     shape = RoundedCornerShape(18.dp),
                 ) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -518,7 +525,7 @@ fun CompanionHome(app: FirebaseApp, library: Library, cloud: Boolean) {
                                 askOpen = true
                                 ask(if (entity.kind == "concept") "Explain ${entity.name} so far" else "Who is ${entity.name}?")
                             },
-                        border = if (inScene) BorderStroke(1.dp, Color(0xFF475B3A)) else null,
+                        border = if (inScene) BorderStroke(1.dp, Color(0xFFD3D7F3)) else null,
                         shape = RoundedCornerShape(16.dp),
                     ) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {

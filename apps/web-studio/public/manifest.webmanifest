@@ -1,0 +1,17 @@
+{
+  "name": "CueLock — Spoiler-safe companion",
+  "short_name": "CueLock",
+  "description": "Spoiler-safe AI companion for movies, books, and lectures powered by Firebase AI Logic Hybrid Inference.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6f4ef",
+  "theme_color": "#f6f4ef",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

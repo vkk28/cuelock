@@ -11,7 +11,7 @@
             <action android:name="android.speech.RecognitionService"/>
         </intent>
     </queries>
-    <application android:label="CueLock" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false">
+    <application android:label="CueLock" android:theme="@style/Theme.CueLock" android:allowBackup="false">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
@@ -21,10 +21,22 @@
 
         <activity
             android:name=".QuickAskActivity"
-            android:exported="false"
+            android:exported="true"
+            android:label="Ask CueLock"
             android:excludeFromRecents="true"
             android:launchMode="singleTop"
-            android:theme="@style/Theme.CueLock.Overlay"/>
+            android:theme="@style/Theme.CueLock.Overlay">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="text/plain"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="image/*"/>
+            </intent-filter>
+        </activity>
 
         <service
             android:name=".background.CueLockTileService"
@@ -46,5 +58,17 @@
                 <action android:name="android.service.notification.NotificationListenerService"/>
             </intent-filter>
         </service>
+
+        <receiver
+            android:name=".background.CueLockWidgetProvider"
+            android:exported="true"
+            android:label="CueLock Quick Ask">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/cuelock_widget_info"/>
+        </receiver>
     </application>
 </manifest>

@@ -131,4 +131,69 @@ describe("Temporal routing", () => {
     expect((await recent.ask("What happened?", 450, { generation: { generate }, review, online: true, signal })).source).toBe("ON_DEVICE");
     expect(review.support).toHaveBeenCalledTimes(1);
   });
+
+  it("locates a remembered book/video/lecture moment without spoilers and returns interactive resume jumps", async () => {
+    const router = createRouter();
+    const monte = showcaseGraphs.find((graph) => graph.id === "monte-cristo-pg")!;
+    const ans = await router.ask({
+      graph: monte,
+      position: 0,
+      question: "I read until Edmond first met Abbé Faria in prison, which page should I resume from?",
+      online: false,
+    });
+    expect(ans.guarded).toBe(false);
+    expect(ans.resumeSuggestions?.length).toBeGreaterThan(0);
+    expect(ans.resumeSuggestions![0]!.position).toBeLessThanOrEqual(20);
+    expect(ans.resumeSuggestions![0]!.label).toMatch(/~p\.\s*\d+\/400/);
+    expect(ans.text).not.toMatch(/Busoni/i);
+  });
+
+  it("allows Cloud-adjudicated translated proper nouns for non-English IN_CLOUD queries while still blocking lockbox leaks", async () => {
+    const monte = showcaseGraphs.find((item) => item.id === "monte-cristo-pg")!;
+    const generate = generated()
+      .mockResolvedValueOnce(cloud("Ele retornou a Marselha a bordo do Pharaon e foi preso no Castelo de If."))
+      .mockResolvedValueOnce(cloud("Abbé Busoni is Edmond Dantès em Marselha."));
+    const review = mockReview(positive);
+    const router = createRouter({ generate }, review);
+
+    const translated = await router.ask({ graph: monte, position: 26, question: "Quem é Edmond Dantès?", online: true });
+    expect(translated.source).toBe("IN_CLOUD");
+    expect(translated.guarded).toBe(false);
+    expect(translated.text).toContain("Marselha");
+    expect(review.evaluate).toHaveBeenCalledTimes(1);
+
+    const leaked = await router.ask({ graph: monte, position: 26, question: "Quem é Abbé Busoni?", online: true });
+    expect(leaked.guarded).toBe(true);
+    expect(leaked.text).toBe(UNREVEALED);
+  });
+
+  it("labels unguarded local extractive fallbacks as LOCAL_EVIDENCE instead of TEMPORAL_GUARD", async () => {
+    const router = createRouter();
+    const result = await router.ask({ graph, position: 850, question: "Who is Peter?", online: false });
+    expect(result.guarded).toBe(false);
+    expect(result.source).toBe("LOCAL_EVIDENCE");
+  });
+
+  it("allows natural English sentence starters in on-device Rolling Memory recaps", async () => {
+    const recent = new RollingMemory();
+    recent.push({ position: 120, text: "The gold mirrors capture infrared light from the earliest galaxies." });
+    const generate = generated().mockResolvedValueOnce(device("According to the video, there are gold mirrors capturing infrared light."));
+    const signal = new AbortController().signal;
+    const ans = await recent.ask("Recap the last few minutes", 120, { generation: { generate }, online: false, signal });
+    expect(ans.guarded).toBe(false);
+    expect(ans.source).toBe("ON_DEVICE");
+  });
+
+  it("falls back to a local watched-caption digest in Rolling Memory when no on-device model is available", async () => {
+    const recent = new RollingMemory();
+    recent.push({ position: 100, text: ">> The gold-coated mirrors unfold in deep space." });
+    recent.push({ position: 106, text: "They collect faint infrared light from the earliest galaxies." });
+    const signal = new AbortController().signal;
+    const ans = await recent.ask("Recap the last few minutes", 106, { online: false, signal });
+    expect(ans.guarded).toBe(false);
+    expect(ans.source).toBe("LOCAL_EVIDENCE");
+    expect(ans.text).toContain("gold-coated mirrors");
+    const spec = await recent.ask("Is the telescope destroyed later?", 106, { online: false, signal });
+    expect(spec.guarded).toBe(true);
+  });
 });

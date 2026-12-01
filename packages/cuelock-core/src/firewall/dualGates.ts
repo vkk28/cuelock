@@ -5,7 +5,7 @@ import type { TemporalSlice, UnmergedPair } from "../slicer/temporalSlicer";
 
 export type GateStatus = "ALLOW" | "LOCKBOX_OUTPUT_HIT" | "UNKNOWN_PROPER_NOUN";
 const capitalWord = /[\p{Lu}\p{Lt}][\p{L}\p{M}\d’'-]*/gu;
-const sentenceStarters = new Set("a after as at based before but by could during earlier first for from given he her here his however i if in it its just later no now on once one only our please previously she so some then the their these they this those to up we what when where while who why with yes you your".split(" "));
+const sentenceStarters = new Set("a according actually after also although another any around as at based because before both but by could currently despite during each earlier either especially even every finally first for from furthermore given he her here his however i if in instead it its just later many meanwhile more moreover most much neither never next no none nothing now often on once one only other otherwise our overall perhaps please previously recently right second several she shortly since so some somebody someone something sometimes soon still such that the their there therefore these they third this those though through thus to today together ultimately under unlike until up usually very we well what when where whether while who why with without yes yet you your".split(" "));
 const connectors = new Set(["de", "du", "van", "von", "of", "the", "la", "le"]);
 const equivalence = /\b(?:same person|disguis\w*|posing as|impersonat\w*|alter ego|alias|true identity|really is|actually is|secretly|in reality)\b/u;
 

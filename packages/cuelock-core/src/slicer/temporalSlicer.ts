@@ -75,3 +75,57 @@ export function temporalSlice(graph: LoreGraphV25, rawPosition: number, syncOffs
     mergedPairs, unmergedPairs, presentEntityIds: beats.at(-1)?.presentEntityIds ?? [],
     benignRealWorldNames: graph.benignRealWorldNames };
 }
+
+export interface TemporalDelta {
+  fromCursor: number;
+  toCursor: number;
+  newEntities: Entity[];
+  newFacts: { entityId: string; entityName: string; factId: string; text: string; revealedAt: number }[];
+  newBeats: Beat[];
+  newMerges: { fromName: string; toName: string; revealedAt: number }[];
+}
+
+export function temporalDelta(graph: LoreGraphV25, rawFrom: number, rawTo: number): TemporalDelta {
+  const toCursor = Math.max(0, rawTo);
+  const fromCursor = Math.max(0, Math.min(rawFrom, toCursor));
+  const after = temporalSlice(graph, toCursor);
+  const before = temporalSlice(graph, fromCursor);
+  const priorEntityIds = new Set(before.entities.map((entity) => entity.id));
+  const priorFactIds = new Set(before.entities.flatMap((entity) => entity.facts.map((fact) => fact.id)));
+  const priorMergeKeys = new Set(before.mergedPairs.map((merge) => `${merge.fromId}->${merge.toId}`));
+  const allById = new Map(graph.entities.map((entity) => [entity.id, entity]));
+
+  const newEntities = after.entities.filter((entity) => !priorEntityIds.has(entity.id) && entity.introducedAt > fromCursor);
+  const newFacts = after.entities.flatMap((entity) =>
+    entity.facts
+      .filter((fact) => fact.revealedAt > fromCursor && !priorFactIds.has(fact.id))
+      .map((fact) => ({ entityId: entity.id, entityName: entity.name, factId: fact.id, text: fact.text, revealedAt: fact.revealedAt })),
+  ).sort((a, b) => a.revealedAt - b.revealedAt);
+  const newBeats = after.beats.filter((beat) => beat.startAt > fromCursor);
+  const newMerges = after.mergedPairs
+    .filter((merge) => merge.revealedAt > fromCursor && !priorMergeKeys.has(`${merge.fromId}->${merge.toId}`))
+    .flatMap((merge) => {
+      const from = allById.get(merge.fromId);
+      const to = allById.get(merge.toId);
+      return from && to ? [{ fromName: from.name, toName: to.name, revealedAt: merge.revealedAt }] : [];
+    });
+
+  return { fromCursor, toCursor, newEntities, newFacts, newBeats, newMerges };
+}
+
+export interface FirewallXRay {
+  lockedLockboxEntries: number;
+  sealedEntities: number;
+  sealedFacts: number;
+  guardedIdentities: number;
+}
+
+export function firewallXRay(graph: LoreGraphV25, rawPosition: number): FirewallXRay {
+  const cursor = Math.max(0, rawPosition);
+  return {
+    lockedLockboxEntries: graph.futureLockbox.filter((entry) => entry.revealedAt > cursor).length,
+    sealedEntities: graph.entities.filter((entity) => entity.introducedAt > cursor).length,
+    sealedFacts: graph.entities.reduce((sum, entity) => sum + entity.facts.filter((fact) => fact.revealedAt > cursor).length, 0),
+    guardedIdentities: graph.identityMerges.filter((merge) => merge.revealedAt > cursor).length,
+  };
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { showcaseGraphs } from "@cuelock/core";
-import { estimateOffset, newCaptions, panelMode, resolveTabMatch } from "../src/sidepanel/session";
+import { collectShieldTerms, estimateOffset, newCaptions, panelMode, resolveBookCursor, resolveTabMatch } from "../src/sidepanel/session";
 import type { VideoSnapshot } from "../src/messages";
 
 describe("Side panel privacy, video alignment, and tab auto-detection", () => {
@@ -53,5 +53,28 @@ describe("Side panel privacy, video alignment, and tab auto-detection", () => {
       mediaKey: "yt|other", pageTitle: "Tears of Steel - YouTube",
     }, showcaseGraphs, true);
     expect(overridden.autoMatched).toBe(false);
+
+    const mediaSessionMatch = resolveTabMatch({
+      mode: "video", position: 420, duration: 3200, paused: false, protectedFrame: false, captions: [],
+      mediaKey: "player|1", pageTitle: "Web Player", mediaSessionTitle: "Lecture 1 · Peak Finding",
+    }, showcaseGraphs, false);
+    expect(mediaSessionMatch.graphId).toBe("mit-ocw-lecture-cc");
+    expect(mediaSessionMatch.sourceLabel).toBe("Synced from tab");
+
+    const monte = showcaseGraphs.find((g) => g.id === "monte-cristo-pg")!;
+    expect(resolveBookCursor({
+      mode: "reading", position: 255, duration: 0, paused: true, protectedFrame: false, captions: [],
+      mediaKey: "pdf|1", pageNumber: 255, totalPages: 400,
+    }, monte)).toEqual({ chapter: 26, sourceLabel: "Page 255/400 → Ch. 26" });
+
+    expect(resolveBookCursor({
+      mode: "reading", position: 0, duration: 0, paused: true, protectedFrame: false, captions: [],
+      mediaKey: "web|1", readingProgress: 0.5,
+    }, monte)).toEqual({ chapter: 20, sourceLabel: "Scroll 50% → Ch. 20" });
+
+    const shieldAt26 = collectShieldTerms(monte, 26);
+    expect(shieldAt26.some((term) => /posing as a priest|busoni is edmond/i.test(term))).toBe(true);
+    expect(shieldAt26.some((term) => /^edmond dant/i.test(term))).toBe(false);
+    expect(collectShieldTerms(monte, 40)).toEqual([]);
   });
 });

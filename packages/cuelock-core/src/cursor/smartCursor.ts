@@ -55,6 +55,96 @@ export function detectChapterHeading(text: string, maxChapter?: number): number 
   return matched;
 }
 
+export interface SmartPositionResult {
+  position: number;
+  kind: "timestamp" | "chapter" | "page" | "percent" | "location";
+  label: string;
+  episodeTag?: string;
+}
+
+export function applySafetyMargin(position: number, kind: "video" | "book" | "lecture", enabled: boolean): number {
+  const safePos = Math.max(0, position);
+  if (!enabled) return safePos;
+  return Math.max(0, safePos - (kind === "book" ? 1 : 30));
+}
+
+export function parseSmartPosition(
+  input: string,
+  options: { kind: "video" | "book" | "lecture"; duration: number; defaultTotalPages?: number },
+): SmartPositionResult | undefined {
+  const raw = input.trim();
+  const max = Math.max(0, options.duration);
+  if (!raw || max <= 0) return undefined;
+
+  let text = raw;
+  let episodeTag: string | undefined;
+  const epMatch = /^(?:s(\d{1,2})\s*e(\d{1,3})|ep\.?\s*(\d{1,3}))\s+(.+)$/i.exec(text);
+  if (epMatch) {
+    episodeTag = epMatch[1] ? `S${Number(epMatch[1])}E${Number(epMatch[2])}` : `Ep ${Number(epMatch[3])}`;
+    text = epMatch[4]!.trim();
+  }
+
+  const pctMatch = /^(\d{1,3}(?:\.\d+)?)\s*%$/.exec(text);
+  if (pctMatch) {
+    const pct = Number(pctMatch[1]);
+    if (pct > 100) return undefined;
+    const position = Math.min(max, Math.round((pct / 100) * max));
+    return { position, kind: "percent", label: `${pctMatch[1]}%`, episodeTag };
+  }
+
+  const locMatch = /^(?:loc\.?|location)\s*(\d+)\s*(?:\/|of)\s*(\d+)$/i.exec(text);
+  if (locMatch) {
+    const loc = Number(locMatch[1]);
+    const total = Number(locMatch[2]);
+    if (loc < 1 || total < 1) return undefined;
+    const clamped = Math.min(loc, total);
+    const position = options.kind === "book"
+      ? pageToChapter(clamped, total, Math.max(1, Math.round(max)))!
+      : Math.min(max, Math.round((clamped / total) * max));
+    return { position, kind: "location", label: `Loc ${clamped}/${total}`, episodeTag };
+  }
+
+  if (options.kind === "book") {
+    const chapters = Math.max(1, Math.round(max));
+    const defaultTotal = Math.max(chapters, Math.round(options.defaultTotalPages ?? Math.max(100, chapters * 10)));
+    const chMatch = /^(?:chapter|ch\.?|c)\s*(\d{1,3}|[ivxlc]{1,8})$/i.exec(text);
+    if (chMatch) {
+      const token = chMatch[1]!;
+      const value = /^\d+$/.test(token) ? Number(token) : parseRoman(token);
+      if (value === undefined || value > chapters) return undefined;
+      return { position: value, kind: "chapter", label: `Ch. ${value}`, episodeTag };
+    }
+    const pageRatio = /^(?:(?:page|pg\.?|p\.?)\s*)?(\d+)\s*(?:\/|of)\s*(\d+)$/i.exec(text);
+    if (pageRatio) {
+      const page = Number(pageRatio[1]);
+      const total = Number(pageRatio[2]);
+      const chapter = pageToChapter(page, total, chapters);
+      if (chapter === undefined) return undefined;
+      return { position: chapter, kind: "page", label: `Page ${page}/${total} → Ch. ${chapter}`, episodeTag };
+    }
+    const pageOnly = /^(?:page|pg\.?|p\.?)\s*(\d+)$/i.exec(text);
+    if (pageOnly) {
+      const page = Number(pageOnly[1]);
+      const chapter = pageToChapter(page, defaultTotal, chapters);
+      if (chapter === undefined) return undefined;
+      return { position: chapter, kind: "page", label: `Page ${page}/${defaultTotal} → Ch. ${chapter}`, episodeTag };
+    }
+    if (/^\d+$/.test(text)) {
+      const num = Number(text);
+      if (num <= chapters) return { position: num, kind: "chapter", label: `Ch. ${num}`, episodeTag };
+      const chapter = pageToChapter(num, defaultTotal, chapters);
+      if (chapter === undefined) return undefined;
+      return { position: chapter, kind: "page", label: `Page ${num}/${defaultTotal} → Ch. ${chapter}`, episodeTag };
+    }
+    return undefined;
+  }
+
+  const seconds = parseTimestamp(text);
+  if (seconds === undefined) return undefined;
+  const clamped = Math.min(max, seconds);
+  return { position: clamped, kind: "timestamp", label: episodeTag ? `${episodeTag} · ${text}` : text, episodeTag };
+}
+
 export function matchMediaTitle<T extends { id: string; title: string }>(
   pageTitle: string,
   catalog: readonly T[],
