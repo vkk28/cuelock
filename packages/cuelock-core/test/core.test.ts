@@ -242,20 +242,28 @@ it("parses timestamps, converts book page numbers, detects chapter headings, and
   expect(xrayBefore.guardedIdentities).toBeGreaterThan(xrayAfter.guardedIdentities);
   expect(xrayBefore.lockedLockboxEntries).toBeGreaterThanOrEqual(xrayAfter.lockedLockboxEntries);
 
+  expect(isLocateIntent("")).toBe(false);
   expect(isLocateIntent("I read this book till Edmond met Abbé Faria, which page should I resume from?")).toBe(true);
   expect(isLocateIntent("Where did I leave off? Thom and Celia on the bridge")).toBe(true);
   expect(isLocateIntent("Find my place: linear scan")).toBe(true);
   expect(isLocateIntent("Is Abbé Busoni secretly Edmond Dantès?")).toBe(false);
   expect(isLocateIntent("Who is Thom?")).toBe(false);
   expect(extractTotalPagesHint("my edition has 520 pages")).toBe(520);
+  expect(extractTotalPagesHint("no page count here")).toBeUndefined();
+  expect(extractTotalPagesHint("has 5 pages")).toBeUndefined();
   expect(chapterToEstimatedPage(15, 40, 400)).toBe(145);
   expect(chapterToEstimatedPage(1, 40, 400)).toBe(1);
+  expect(chapterToEstimatedPage(Number.NaN, 40, 400)).toBeUndefined();
+  expect(chapterToEstimatedPage(5, 0, 400)).toBeUndefined();
 
+  expect(locateMemoryMoment(monte, "read book page")).toEqual([]);
   const monteMatches = locateMemoryMoment(monte, "I read until Edmond first met Abbé Faria in prison, which page to resume from?");
   expect(monteMatches.length).toBeGreaterThan(0);
   expect(monteMatches[0]!.position).toBeLessThanOrEqual(20);
   expect(monteMatches[0]!.estimatedPage).toBeGreaterThan(0);
   expect(monteMatches[0]!.snippet).not.toMatch(/Busoni/i);
+  expect(locateMemoryMoment(monte, "treasure", { maxResults: 1 })).toHaveLength(1);
+  expect(locateMemoryMoment(monte, "neighbor")).toMatchObject([{ position: 3 }]);
 
   const tears = showcaseGraphs[0]!;
   const videoMatch = locateMemoryMoment(tears, "Where did Thom and Celia first meet on the bridge?");
@@ -265,11 +273,18 @@ it("parses timestamps, converts book page numbers, detects chapter headings, and
   const lectureMatch = locateMemoryMoment(lecture, "I watched up to linear scan, where should I resume?");
   expect(lectureMatch.length).toBeGreaterThan(0);
 
+  expect(locateInTextUnits([], "Alice")).toEqual([]);
+  expect(locateInTextUnits([{ position: 1, text: "Alice arrived." }], "read book")).toEqual([]);
   const pdfMatches = locateInTextUnits([
-    { position: 1, text: "Alice arrived at the harbor in the rain." },
+    { position: 1, text: "Alice arrived at the harbor in the rain. " + "calm waves ".repeat(18) + "\n\nUnrelated second paragraph." },
     { position: 2, text: "Alice first met Bob beside the old clocktower." },
-    { position: 3, text: "Later Bob sailed away alone." },
+    { position: 3, text: "" },
   ], "I read till Alice first met Bob, which page?");
   expect(pdfMatches[0]?.position).toBe(2);
   expect(pdfMatches[0]?.snippet).toContain("clocktower");
+  const longSnippetMatch = locateInTextUnits([
+    { position: 1, text: "harbor " + "calm waves ".repeat(20) },
+    { position: 2, text: "harbor lantern" },
+  ], "harbor", 2);
+  expect(longSnippetMatch[0]?.snippet.endsWith("…")).toBe(true);
 });
